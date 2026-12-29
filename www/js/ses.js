@@ -6,6 +6,7 @@ window.Ses = (() => {
   }
   const p3 = n => String(n).padStart(3, '0')
   const el = new Audio(); el.preload = 'auto'
+  const DUZEY = { sure: 1, harf: .8, kelime: .6 } // kayıtların ses yüksekliği farklı; dengeler
   let sira = 0, bitir = null
   function dur() { sira++; el.pause(); if (bitir) { const b = bitir; bitir = null; b(false) } sus() }
   function tek(url, hiz) {
@@ -21,6 +22,7 @@ window.Ses = (() => {
   async function cal(anahtar, hiz) {
     dur(); const benim = sira
     const [tur, k] = [anahtar.slice(0, anahtar.indexOf('/')), anahtar.slice(anahtar.indexOf('/') + 1)]
+    el.volume = DUZEY[tur] || 1
     try { return await tek('audio/' + anahtar + '.mp3', hiz) } catch (e) {
       if (benim !== sira) return false
       if (e.name !== 'NotAllowedError' && UZAK[tur]) try { return await tek(UZAK[tur](k), hiz) } catch (_) { }
@@ -65,7 +67,7 @@ window.Ses = (() => {
   }
   return {
     cal, dur, anlat, tin, kayit, el,
-    async calUrl(u) { dur(); try { return await tek(u) } catch (_) { return false } },
+    async calUrl(u) { dur(); el.volume = 1; try { return await tek(u) } catch (_) { return false } },
     ayet: k => { const [s, a] = k.split(':'); return 'sure/' + p3(s) + p3(a) },
     kelime: k => 'kelime/' + k.split(':').map(p3).join('_'),
     bekle: ms => { const b = sira; return new Promise(r => setTimeout(() => r(b === sira), ms)) },

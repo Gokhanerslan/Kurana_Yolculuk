@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Sure ve kelime seslerini www/audio altına indirir (depoya konmaz, telefon paketine girer).
---kontrol: yalnızca eksik var mı diye bakar.  --dogrula: kelime sıralarını Quran.com metniyle karşılaştırır."""
+--kontrol: yalnızca eksik var mı diye bakar.  --dogrula: kelime sıralarını Quran.com metniyle karşılaştırır.
+
+Not: Quran.com API'sindeki audio_url, durak işaretinden sonraki kelimelerde bir fazla numara gösterir ve bazıları 404 verir.
+Gerçek dosyalar kelime sırasıyla numaralıdır (31 ayette dosya sayısı ve ses süreleri ölçülerek doğrulandı); audio_url kullanmayın."""
 import json, re, subprocess, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -37,7 +40,7 @@ def indir(x):
 
 
 def iskelet(s):  # yalnız harf iskeleti: hareke ve yazım farkları atılır
-    s = re.sub(r'[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u08d3-\u08ff\u0640\u200c-\u200f]', '', s)
+    s = re.sub(r'[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u08d3-\u08ff\u0640\u200c-\u200f\s]', '', s)
     return re.sub('[\u0671أإآا]', '', s).replace('ى', 'ي').replace('ۥ', '').replace('ۦ', '')
 
 
@@ -50,8 +53,8 @@ def dogrula():
         for k, metin in L['kelime'].items():
             if k.rsplit(':', 1)[0] == a:
                 x = w.get(k)
-                if not x or iskelet(x['text_uthmani']) != iskelet(metin) or not (x['audio_url'] or '').endswith('_'.join(p3(k)) + '.mp3'):
-                    kotu.append((k, metin, x and x['text_uthmani'], x and x['audio_url']))
+                if not x or iskelet(x['text_uthmani']) != iskelet(metin):
+                    kotu.append((k, metin, x and x['text_uthmani']))
         return kotu
     with ThreadPoolExecutor(12) as h:
         kotu = [y for x in h.map(bak, ayet) for y in x]
