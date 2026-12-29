@@ -73,7 +73,7 @@
     <p style="margin-top:22px"><a class="dgm" href="#/">Tamam</a></p>
     <p style="margin-top:34px"><button class="dgm ikinci" id="sifir">İlerlemeyi sıfırla</button>${D.kisiler.length > 1 ? ' <button class="dgm ikinci" id="sil">Bu kişiyi sil</button>' : ''}</p>
     <h2 style="margin-top:34px">Sesler nereden geliyor?</h2>
-    <p class="not">Sureler: Mahmud Halil el-Husarî, öğretici (muallim) okuyuşu, everyayah.com. Kelimeler: Quran.com kelime kelime okuma. Harf adları: Elsanussi Mneina'nın kendi ses kaydı (MIT lisansı). Türkçe anlatımı telefonun kendi sesi okur; Arapça hiçbir zaman bilgisayar sesiyle okutulmaz.</p>
+    <p class="not">Sureler: Mahmud Halil el-Husarî, öğretici (muallim) okuyuşu, everyayah.com. Kelimeler: Quran.com kelime kelime okuma. Harf adları: arabic-alphabet-audio kayıtları (MIT lisansı). Türkçe anlatımı telefonun kendi sesi okur; Arapça hiçbir zaman bilgisayar sesiyle okutulmaz.</p>
     <p class="not">Metin ve yazı tipi: Kral Fehd Mushaf Basım Kurumu (Hafs), @quran.ws/text. Tecvid işaretleri: @quran.ws/tajweed. Meal: quran-cloud paketi.</p>
     <p class="not">Uygulamada reklam, üyelik ve takip yoktur. İlerlemen yalnızca bu telefonda durur.</p></main>`
     $('#ad').oninput = e => { k.ad = e.target.value; kaydet() }
@@ -151,7 +151,7 @@
       const hs = HARFLER.slice(d.bas, d.bas + 4); let i = 0
       const goster = () => {
         const h = hs[i], el = VERI.hareke.ustun[HARFLER.indexOf(h)]
-        kap.innerHTML = `<div class="cubuk"><i style="width:${i / 4 * 60}%"></i></div>${harfKart(h)}${i === 0 && d.bas === 0 ? '<p class="not">Kayıtta harf adları Arapça söylenir: elif için “elifun”, be için “bâun” duyarsın. Sondaki “un” harfin adına ait değildir.</p>' : ''}
+        kap.innerHTML = `<div class="cubuk"><i style="width:${i / 4 * 60}%"></i></div>${harfKart(h)}${i === 1 && d.bas === 0 ? '<p class="not">Harf adları kayıtta Arapça söylenir: be harfi “bâ”, te harfi “tâ” diye duyulur. İkisi de aynı harftir.</p>' : ''}
           <div class="sirali"><button class="dgm ikinci" id="ornek">${ik('ses')}<span>Kelimede<br><span class="ar orn">${boyaBas(el)}</span></span></button><button class="dgm ikinci" id="kayit">${ik('mik')}<span> Kendini dinle</span></button></div>
           <div class="sirali">${i ? `<button class="dgm ikinci" id="onc">Önceki</button>` : ''}<button class="dgm" id="son">${i < 3 ? 'Sonraki harf' : 'Şimdi sen bul'}</button></div>`
         const dev = $('#dev'), cal = () => calIsaretle(dev, h.ses)

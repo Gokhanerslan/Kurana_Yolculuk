@@ -32,5 +32,5 @@ Sesler inmemişse uygulama onları internetten çalar. Hepsi paketteyse APK inte
 | Meal | `quran-cloud` (CC BY 4.0) |
 | Sure sesleri | Mahmud Halil el-Husarî, muallim okuyuşu, everyayah.com |
 | Kelime sesleri | Quran.com kelime kelime okuma |
-| Harf adları | Elsanussi Mneina, `arabic-alphabet-audio-speller-html-js` (MIT) |
+| Harf adları | `razunatmohammed88-cyber/arabic-alphabet-audio` (MIT), `tools/harf_sesleri.py` ile hazırlandı |
 | Arayüz yazı tipleri | Baloo 2, Nunito (OFL) |
