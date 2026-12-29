@@ -1,0 +1,20 @@
+{
+  "name": "kurana-yolculuk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "node tools/build_data.mjs",
+    "audio": "python3 tools/fetch_audio.py",
+    "test": "node tools/test_app.cjs",
+    "apk": "bash tools/build_apk.sh"
+  },
+  "devDependencies": {
+    "@fontsource/baloo-2": "6.0.1",
+    "@fontsource/nunito": "6.0.1",
+    "@quran.ws/tajweed": "0.4.1",
+    "@quran.ws/tajweed-rules": "0.3.1",
+    "@quran.ws/text": "0.1.1",
+    "quran-cloud": "1.0.0"
+  }
+}

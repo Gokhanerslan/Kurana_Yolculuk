@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ad">Kur\'an\'a Yolculuk</string>
+    <color name="kobalt">#12357f</color>
+    <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/kobalt</item>
+        <item name="android:navigationBarColor">@color/kobalt</item>
+        <item name="android:windowBackground">@color/kobalt</item>
+    </style>
+</resources>
