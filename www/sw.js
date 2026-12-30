@@ -1,6 +1,6 @@
 // Web sürümü: uygulama dosyaları çevrimdışı açılır (telefon uygulamasında kullanılmaz).
-const AD = 'ky-3'
-self.addEventListener('install', e => e.waitUntil(caches.open(AD).then(c => c.addAll(['./', 'index.html', 'css/stil.css', 'js/data.js', 'js/icerik.js', 'js/ses.js', 'js/hafiza.js', 'js/app.js', 'fonts/hafs.ttf', 'icon.svg'])).then(() => self.skipWaiting())))
+const AD = 'ky-4'
+self.addEventListener('install', e => e.waitUntil(caches.open(AD).then(c => c.addAll(['./', 'index.html', 'css/stil.css', 'js/data.js', 'js/icerik.js', 'js/dualar.js', 'js/namaz.js', 'js/ses.js', 'js/arka.js', 'js/hafiza.js', 'js/app.js', 'fonts/hafs.ttf', 'icon.svg'])).then(() => self.skipWaiting())))
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== AD).map(x => caches.delete(x)))).then(() => self.clients.claim())))
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url)

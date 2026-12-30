@@ -3,7 +3,7 @@ const { chromium } = require('playwright'), path = require('path'), fs = require
 const KOK = path.join(__dirname, '..'), U = 'http://localhost:8124/index.html' // file:// localStorage'ı yenilemede kaybolabildiği için küçük bir sunucu
 const TUR = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/json' }
 const sunucu = require('http').createServer((q, r) => fs.readFile(path.join(KOK, 'www', path.normalize(decodeURIComponent(q.url.split('?')[0]))), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TUR[path.extname(q.url)] || 'application/octet-stream' }); r.end(d) })).listen(8124, 'localhost')
-global.window = {}; require('../www/js/data.js'); require('../www/js/icerik.js'); require('../www/js/hafiza.js'); const { VERI, HARFLER, TECVID, UNITELER } = window
+global.window = {}; require('../www/js/data.js'); require('../www/js/icerik.js'); require('../www/js/hafiza.js'); require('../www/js/dualar.js'); require('../www/js/namaz.js'); const { VERI, HARFLER, TECVID, UNITELER, DUALAR, Namaz } = window
 const D = { aktif: 'a', kisiler: [{ id: 'a', ad: 'Deneme', renk: '#0d7c77', bitti: {} }], sure: { tekrar: 1, hiz: 1, ara: false, renk: true, meal: false } }
 ;(async () => {
   const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] })
@@ -12,7 +12,7 @@ const D = { aktif: 'a', kisiler: [{ id: 'a', ad: 'Deneme', renk: '#0d7c77', bitt
     const c = await b.newContext({ viewport: { width: boy, height: 800 }, serviceWorkers: 'block' }), p = await c.newPage(), hs = []
     p.on('pageerror', e => hs.push(e.message))
     // Sesler hızlı bitsin: çalınan adresler kaydedilir
-    await p.addInitScript(d => { if (d && !localStorage.length) localStorage.setItem('kurana-yolculuk-1', d); window.CAL = []; Object.defineProperty(HTMLMediaElement.prototype, 'src', { set(v) { this._s = new URL(v, location.href).href }, get() { return this._s } }); HTMLMediaElement.prototype.play = function () { CAL.push(this.src); setTimeout(() => this.onended && this.onended(), 30); return Promise.resolve() } }, durum && JSON.stringify(durum))
+    await p.addInitScript(d => { if (d && !localStorage.length) localStorage.setItem('kurana-yolculuk-1', d); window.CAL = []; Object.defineProperty(HTMLMediaElement.prototype, 'src', { set(v) { this._s = new URL(v, location.href).href }, get() { return this._s } }); HTMLMediaElement.prototype.play = function () { CAL.push(this.src); setTimeout(() => this.onended && this.onended(), window.SES_MS || 30); return Promise.resolve() } }, durum && JSON.stringify(durum))
     try { await p.goto(U); await is(p, h => p.goto(U + h)); assert.deepEqual(hs, []); console.log('ok   ' + ad) } catch (e) { hata++; console.log('HATA ' + ad + ': ' + e.message.split('\n').slice(0, 4).join(' ')) }
     await c.close()
   }
@@ -31,7 +31,7 @@ const D = { aktif: 'a', kisiler: [{ id: 'a', ad: 'Deneme', renk: '#0d7c77', bitt
   let kelimeRef = {}; for (const [w, r] of [...Object.values(VERI.kelimeler).flat(), ...Object.values(VERI.hareke).flat().map(x => [x[1], x[2]])]) kelimeRef['kelime/' + r.split(':').map(x => x.padStart(3, '0')).join('_') + '.mp3'] = w
   const dersTest = d => dene('ders ' + d.id, async (p, git) => {
     await git('#/ders/' + d.id)
-    if (d.tur === 'harf') for (let i = 0; i < 4; i++) { await p.waitForTimeout(60); assert.equal(await son(p), HARFLER[d.bas + i].ses + '.mp3'); await p.click('#son') }
+    if (d.tur === 'harf') for (let i = 0; i < d.son - d.bas; i++) { await p.waitForTimeout(60); assert.equal(await son(p), HARFLER[d.bas + i].ses + '.mp3'); await p.click('#son') }
     else if (d.tur !== 'hsinav') await p.click('#son')
     const n = await coz(p, async p => {
       const soru = await p.$eval('.soru h2', x => x.textContent), s = await son(p)
@@ -56,7 +56,7 @@ const D = { aktif: 'a', kisiler: [{ id: 'a', ad: 'Deneme', renk: '#0d7c77', bitt
   isler.push(dene('bütün tecvid konularında örnek var', async (p, git) => { for (const t in TECVID) { await git('#/tecvid/' + t); await p.waitForTimeout(30); assert((await p.$$('.odak')).length >= 1, t) } }))
   for (const w of [320, 390, 768]) isler.push(dene(`taşma yok, ${w}px, büyük yazı`, async (p, git) => {
     await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('kurana-yolculuk-1')); d.kisiler[0].buyuk = true; d.kisiler[0].hafiza = { 'k:112:1:4': [1, 0], 'h:ب': [4, 9e6], 'h:ت': [2, 9e6] }; localStorage.setItem('kurana-yolculuk-1', JSON.stringify(d)) }); await p.reload()
-    for (const h of ['#/', '#/tekrar', '#/kisiler', '#/ayar', '#/sureler', '#/sure/98', '#/sure/kursi', '#/harfler', '#/tecvid', '#/tecvid/idgamg', '#/ders/h3', '#/ders/sekil', '#/ders/esre', '#/ders/benzer']) { await git(h); await p.waitForTimeout(40); const g = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)); assert(g <= w, h + ' ' + g) }
+    for (const h of ['#/', '#/tekrar', '#/kisiler', '#/ayar', '#/sureler', '#/sure/98', '#/sure/kursi', '#/harfler', '#/tecvid', '#/tecvid/idgamg', '#/ders/h3', '#/ders/sekil', '#/ders/esre', '#/ders/benzer', '#/ders/h6', '#/namaz', '#/kil/ogle/0', '#/kil/yatsi/3', '#/dualar', '#/namazsureleri', '#/ezber/105', '#/sina/109']) { await git(h); await p.waitForTimeout(40); const g = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)); assert(g <= w, h + ' ' + g) }
   }, w))
   const oku = p => p.evaluate(() => JSON.parse(localStorage.getItem('kurana-yolculuk-1')))
   const G = window.Hafiza.gun(), kisi = o => ({ ...D, kisiler: [{ ...D.kisiler[0], hafiza: {}, ...o }] })
@@ -77,7 +77,7 @@ const D = { aktif: 'a', kisiler: [{ id: 'a', ad: 'Deneme', renk: '#0d7c77', bitt
   }))
   isler.push(dene('günün tekrarı: her soru türü, yanlış geri gelir', async (p, git) => {
     await git('#/'); assert.match(await p.textContent('.ust'), /Bugün 7 soru/); await p.click('a[href="#/tekrar"]')
-    await yanitla(p, true)
+    const w0 = await p.$eval('.cubuk i', x => x.style.width); await yanitla(p, true); await p.waitForFunction(w => document.querySelector('.cubuk i').style.width !== w, w0)
     for (let n = 1; n < 20 && !(await p.$('.son')); n++) { const w = await p.$eval('.cubuk i', x => x.style.width); await yanitla(p); await p.waitForFunction(w => document.querySelector('.son') || document.querySelector('.cubuk i').style.width !== w, w, { timeout: 6000 }); if (n < 7) assert(!(await p.$('.son')), 'yanlış bilinen yeniden sorulmadı') }
     assert.match(await p.textContent('.son'), /7 sorudan 6 tanesini/)
     const H = (await oku(p)).kisiler[0].hafiza, d = Object.values(H); assert.equal(d.filter(m => m[1] === G + 1).length, 1 + 1 /* yanlış + günü gelmemiş */); assert.equal(H['h:ا'][0], 2)
@@ -103,5 +103,65 @@ const D = { aktif: 'a', kisiler: [{ id: 'a', ad: 'Deneme', renk: '#0d7c77', bitt
     await q.goto(U + '#/sure/112'); await q.click('#ezber'); const m = await q.evaluate(() => DEPO); assert.match(m, /"s:112"/); await q.evaluate(() => localStorage.clear())
     q = await ac(m); assert.match(await q.textContent('.kisi'), /Deneme/); assert.deepEqual(JSON.parse(await q.evaluate(() => DEPO)).kisiler[0].bitti, { h0: 3, s112: 3 })
   }, 390, kisi({ bitti: { h0: 3 }, hafiza: undefined })))
+  // ---------- 1.3 ----------
+  const TUM = Namaz.VAKITLER.flatMap(v => v.kilinan.map((n, i) => ({ ...n, yol: `#/kil/${v.id}/${i}`, v: v.id })))
+  isler.push(dene('29 harf, lamelif he ile ye arasında; önceden bitirene tekrarda sorulur', async (p, git) => {
+    assert.equal(HARFLER.length, 29); assert.equal(HARFLER.map(h => h.ad).slice(-3).join(), 'He,Lamelif,Ye'); assert(fs.existsSync(path.join(KOK, 'www/audio/harf/lamelif.mp3')))
+    await git('#/tekrar'); assert.deepEqual((await oku(p)).kisiler[0].hafiza['h:لا'], [0, G]); await yanitla(p); await p.waitForSelector('.son'); assert.deepEqual((await oku(p)).kisiler[0].hafiza['h:لا'], [1, G + 3])
+  }, 390, kisi({ bitti: { h6: 3 } })))
+  isler.push(dene('dualar: hareke eksiksiz ve okunuşla aynı', async () => {
+    const unlu = s => s.replace(/İ/g, 'i').toLowerCase().replace(/[âe]/g, 'a').replace(/[îı]/g, 'i').replace(/[ûüôoö]/g, 'u').replace(/[^aiu]/g, '')
+    for (const [k, d] of Object.entries(DUALAR)) {
+      const desen = d.ar.split(' ').map(w => {
+        const y = w.replace(/أٓ/g, 'أ\u064E').replace(/(?<!\u064E)(?<!ى)\u0670/g, '\u064E').replace(/[\u064B\u08F0]/g, '\u064E').replace(/[\u064C\u08F1]/g, '\u064F').replace(/[\u064D\u08F2]/g, '\u0650')
+        const v = [...y].filter(c => '\u064E\u0650\u064F'.includes(c)).map(c => ({ '\u064E': 'a', '\u0650': 'i', '\u064F': 'u' })[c])
+        return (/^ٱ/.test(w) ? 'a?' : '') + v.slice(0, -1).join('') + v.slice(-1) + '?'
+      }).join('')
+      assert.match(unlu(d.oku), new RegExp('^' + desen + '$'), k); assert.doesNotMatch(d.ar, /[بتثجحخدذرزسشصضطظعغفقكمنه](?![\u064B-\u0652\u0670\u06E1\u08F0-\u08F2])/, k)
+      for (const s of d.ses || []) assert(fs.existsSync(path.join(KOK, 'www/audio', s + '.mp3')), s)
+    }
+  }))
+  isler.push(dene('namaz adımları: rekât, secde, sure, oturuş ve kunut sayıları', async () => {
+    assert.deepEqual(Namaz.VAKITLER.map(v => v.kilinan.filter(n => n.tur !== 'vitir').reduce((t, n) => t + n.rekat, 0)), [4, 10, 8, 5, 10])
+    const { E, K } = Namaz.pozlar()
+    for (const n of TUM) for (const kadin of [false, true]) {
+      const l = Namaz.adimlar(n, kadin), say = re => l.filter(a => re.test(a.ad)).length, dua = k => l.filter(a => a.oku.some(o => o.dua === k)).length, ne = n.yol
+      assert.equal(say(/^Rükû$/), n.rekat, ne); assert.equal(dua('ala'), 2 * n.rekat, ne); assert.equal(dua('hamd'), n.rekat, ne); assert.equal(l.filter(a => a.oku.some(o => o.sure === '1')).length, n.rekat, ne)
+      assert.equal(say(/^Bir sure daha$/), n.tur === 'farz' ? 2 : n.rekat, ne); assert.equal(dua('tahiyyat'), n.rekat > 2 ? 2 : 1, ne)
+      assert.equal(dua('subhaneke'), n.tur === 'gayri' ? 2 : 1, ne); assert.equal(dua('euzu'), n.tur === 'gayri' ? 2 : 1, ne); assert.equal(dua('salli'), n.tur === 'gayri' ? 2 : 1, ne)
+      assert.equal(dua('kunut1') + dua('kunut2'), n.tur === 'vitir' ? 2 : 0, ne); if (n.tur === 'vitir') { const i = l.findIndex(a => a.ad === 'Kunut tekbiri'); assert.equal(l[i - 1].ad, 'Bir sure daha'); assert.equal(l[i].rekat, 3); assert.equal(l[i + 2].ad, 'Rükû') }
+      assert.deepEqual(l.slice(-2).map(a => a.ad), ['Sağa selam', 'Sola selam']); assert.equal(l[0].ad, 'Niyet')
+      for (const a of l) { assert.doesNotMatch(a.tarif, /[\u0600-\u06FF]|Allâhü|Sübhâne r|undefined/, a.ad); for (const x of a.poz) assert((kadin ? K : E)[x], x); for (const o of a.oku) assert(o.dua ? DUALAR[o.dua] : VERI.sureler.some(s => s.id === o.sure)) }
+    }
+    assert(TUM.filter(n => n.tur === 'gayri').map(n => n.v).join() === 'ikindi,yatsi')
+  }))
+  for (const cins of ['', 'k']) isler.push(dene('bütün namazlar baştan sona gezilir, ' + (cins ? 'kadın' : 'erkek'), async (p, git) => {
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    for (const n of TUM) { await git(n.yol); const l = Namaz.adimlar(n, !!cins); for (let i = 0; i < l.length; i++) { assert.equal(await p.textContent('#adim h2'), l[i].ad); assert.doesNotMatch(await p.innerHTML('.kisi2'), /NaN|undefined/); if (i < l.length - 1) await p.evaluate(() => document.querySelector('#snr').click()) } assert(await p.isDisabled('#snr')) }
+  }, 390, kisi({ cins })))
+  isler.push(dene('namaz kendiliğinden ilerler, Fâtiha’yı okur, dokununca durur', async (p, git) => {
+    await p.clock.install(); await git('#/kil/sabah/1'); await p.click('#cd')
+    for (let i = 0; i < 400 && (await p.textContent('#adim h2')) !== 'Bir sure daha'; i++) await p.clock.runFor(500)
+    assert.deepEqual(await cal(p), ['dua/euzu.mp3', ...[1, 2, 3, 4, 5, 6, 7].map(i => `sure/00100${i}.mp3`)]); await p.click('#cd'); const a = await p.textContent('#adim h2'); await p.clock.runFor(60000); assert.equal(await p.textContent('#adim h2'), a)
+  }))
+  isler.push(dene('namaz sureleri mushaf sırasında', async (p, git) => { await git('#/namazsureleri'); assert.deepEqual(await p.$$eval('a[href^="#/ezber/"]', x => x.map(y => +y.hash.split('/')[2])), [1, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114]) }))
+  const kevser = ['001001', '108001', '108002', '108003'].map(x => `sure/${x}.mp3`), kat = (n, l) => Array(n).fill(l).flat()
+  isler.push(dene('arkada 10 tekrar: her biri besmeleyle, sonra kendini sınama', async (p, git) => {
+    await p.clock.install(); await git('#/ezber/108'); await p.click('[data-t="0"]'); await p.clock.runFor(2000); assert.match(await p.textContent('#arkakutu'), /2\. tekrar \/ 10/)
+    await git('#/harfler'); await p.clock.runFor(60000); assert.deepEqual(await cal(p), kat(10, kevser)); await git('#/ezber/108'); assert.match(await p.textContent('#arkakutu'), /10 tekrar bitti/)
+    await p.click('#arkakutu a'); await p.click('#kontrol'); await p.click('#hayir'); assert.match(await p.textContent('.son'), /Az kaldı/); assert.deepEqual((await oku(p)).kisiler[0].hafiza, {}); await p.click('.son a'); await p.click('.sirali a[href="#/sina/108"]'); await p.click('#kontrol'); await p.click('#evet'); await p.waitForSelector('.son'); const k = (await oku(p)).kisiler[0]; assert.equal(k.bitti.s108, 3); assert(k.hafiza['s:108'])
+  }, 390, kisi({})))
+  isler.push(dene('arkada yarım saat: süre dolunca sure tamamlanır; Fâtiha’da besmele bir kere', async (p, git) => {
+    await p.clock.install(); await git('#/ezber/1'); await p.evaluate(() => { SES_MS = 7000 }); await p.click('[data-t="2"]'); await p.clock.runFor(29.5 * 6e4); assert.match(await p.textContent('#arkakutu'), /29 \/ 30 dakika/); await p.clock.runFor(6e4); const c = await cal(p); assert.equal(c.length % 7, 0); assert.deepEqual(c.slice(0, 8), ['001001', '001002', '001003', '001004', '001005', '001006', '001007', '001001'].map(x => `sure/${x}.mp3`)); assert.match(await p.textContent('#arkakutu'), /tekrar bitti/)
+  }))
+  isler.push(dene('arkadaki ses, derste ses çalınca susar ve kaldığı yerden sürer', async (p, git) => {
+    await p.clock.install(); await git('#/ezber/108'); await p.click('[data-t="1"]'); await p.clock.runFor(2500); await git('#/harfler'); await p.click('[data-i="2"]'); await p.clock.runFor(20000); const c = await cal(p); assert.equal(c.at(-1), HARFLER[2].ses + '.mp3')
+    await git('#/ezber/108'); assert.match(await p.textContent('#arkakutu'), /duraklatıldı/); await p.click('[data-arka=devam]'); await p.clock.runFor(3000); assert((await cal(p)).length > c.length); await p.click('[data-arka=dur]'); await p.clock.runFor(1500); assert.equal(await p.$$eval('[data-t]', x => x.length), 3)
+  }))
+  isler.push(dene('Android: arkada çalma telefonun hizmetine verilir', async p => {
+    const q = await p.context().newPage(); await q.addInitScript(d => { window.K = []; window.Android = { oku: () => d, yaz() { }, konus() { }, sus() { }, arkaBasla: m => { K.push(JSON.parse(m)); Android.D = JSON.stringify({ id: '112', ad: 'İhlâs', biten: 0, hedef: 15, sureMs: 0, gecenMs: 0, duruyor: false }) }, arkaKomut: k => K.push(k), arkaDurum: () => Android.D || '' } }, JSON.stringify(D))
+    await q.goto(U + '#/ezber/112'); await q.click('[data-t="1"]'); await q.waitForSelector('[data-arka=duraklat]'); await q.click('[data-arka=duraklat]')
+    assert.deepEqual(await q.evaluate(() => K), [{ id: '112', ad: 'İhlâs', dosyalar: ['001001', '112001', '112002', '112003', '112004'].map(x => 'sure/' + x), tekrar: 15 }, 'duraklat'])
+  }))
   await Promise.all(isler); await b.close(); sunucu.close(); console.log(hata ? hata + ' hata' : 'hepsi geçti'); process.exit(hata ? 1 : 0)
 })()

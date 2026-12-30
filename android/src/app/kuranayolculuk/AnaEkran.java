@@ -2,7 +2,11 @@ package app.kuranayolculuk;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
@@ -12,8 +16,10 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
-/** Uygulama paketinin içindeki www klasörünü gösterir. Dışarıya hiçbir sayfa açmaz. */
+/** Uygulama paketinin içindeki www klasörünü gösterir. Tek dış bağlantı Diyanet'in dua kayıtlarıdır; onu tarayıcı açar. */
 public class AnaEkran extends Activity {
     private WebView web;
     private TextToSpeech tts;
@@ -31,7 +37,10 @@ public class AnaEkran extends Activity {
         web.addJavascriptInterface(new Kopru(), "Android");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
-                return !url.startsWith("file:///android_asset/");
+                if (url.startsWith("file:///android_asset/")) return false;
+                if (url.startsWith("https://namaz.diyanet.gov.tr/"))
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (ActivityNotFoundException e) { /* tarayıcı yok */ }
+                return true;
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -66,7 +75,7 @@ public class AnaEkran extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int kod, String[] izin, int[] sonuc) {
-        if (bekleyen == null) return;
+        if (kod != 1 || bekleyen == null) return;
         if (sonuc.length > 0 && sonuc[0] == PackageManager.PERMISSION_GRANTED)
             bekleyen.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
         else bekleyen.deny();
@@ -91,6 +100,23 @@ public class AnaEkran extends Activity {
         /** Öğrencinin ilerlemesi: telefonda, uygulamanın kendi deposunda durur. */
         @JavascriptInterface public String oku() { return getSharedPreferences("ilerleme", MODE_PRIVATE).getString("durum", ""); }
         @JavascriptInterface public void yaz(String m) { getSharedPreferences("ilerleme", MODE_PRIVATE).edit().putString("durum", m).commit(); }
+        /** Ezber için arkada çalma: {id, ad, dosyalar, tekrar | dakika} */
+        @JavascriptInterface public void arkaBasla(String m) {
+            try {
+                JSONObject o = new JSONObject(m); JSONArray d = o.getJSONArray("dosyalar"); String[] l = new String[d.length()];
+                for (int i = 0; i < l.length; i++) l[i] = d.getString(i);
+                final Intent n = new Intent(AnaEkran.this, DinleServisi.class).setAction(DinleServisi.BASLA).putExtra("id", o.getString("id")).putExtra("ad", o.getString("ad"))
+                    .putExtra("dosyalar", l).putExtra("tekrar", o.optInt("tekrar")).putExtra("dakika", o.optInt("dakika"));
+                DinleServisi.durum = "";
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                        requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 2); // verilmese de çalar
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(n); else startService(n);
+                } });
+            } catch (org.json.JSONException e) { throw new IllegalArgumentException(e); }
+        }
+        @JavascriptInterface public void arkaKomut(String is) { if (!DinleServisi.durum.isEmpty() && !DinleServisi.durum.contains("\"bitti\"")) startService(new Intent(AnaEkran.this, DinleServisi.class).setAction(is)); else DinleServisi.durum = ""; }
+        @JavascriptInterface public String arkaDurum() { return DinleServisi.durum; }
         /** Yalnızca Türkçe anlatım için; Arapça metin buraya gönderilmez. */
         @JavascriptInterface public void konus(final String m) {
             if (ttsHazir) tts.speak(m, TextToSpeech.QUEUE_FLUSH, null, "anlat");

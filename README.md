@@ -2,8 +2,10 @@
 
 Sıfırdan, dinleyerek Kur'an öğrenme uygulaması. Reklam, üyelik ve takip yoktur.
 
-- **Dersler:** 28 harf, benzeyen sesler, harflerin kelimedeki şekilleri, harekeler, cezm, şedde, tenvin, uzatma, okuma
+- **Dersler:** 29 harf (lamelif dahil), benzeyen sesler, harflerin kelimedeki şekilleri, harekeler, cezm, şedde, tenvin, uzatma, okuma
 - **Sureler:** Fâtiha, Duhâ–Nâs arası ve Âyetel Kürsî. Tekrar, yavaşlatma, "Ben de okuyayım" arası, tecvid renkleri, meal
+- **Namaz:** beş vakit ve vitir, adım adım çizimli anlatım (erkek ve kadın); namaz duaları okunuşu ve anlamıyla
+- **Namaz sureleri:** mushaf sırasıyla; ezber için arkada 10 tekrar, 15 tekrar ya da yarım saat, her tekrar besmeleyle, ekran kapalıyken de
 - **Tecvid:** 20 konu, her biri ayet içinde sesli örnekle
 - **Günün tekrarı:** öğrenilen her harf, kelime ve sure 1, 3, 7, 14, 30, 60, 120 gün aralıklarla yeniden sorulur; bilinemeyen, bilinene kadar sorulur
 - Aynı telefonda birden çok kişi; büyük yazı ve sesli anlatım seçenekleri
@@ -19,6 +21,8 @@ npm install --ignore-scripts
 npm run data    # metin, tecvid ve örnek kelimeler (www/js/data.js)
 npm run audio   # sure ve kelime sesleri (ffmpeg gerekir; depoya konmaz)
 npm test        # Playwright gerekir
+bash tools/test_java.sh  # arkada çalmanın tekrar sayımı
+bash tools/test_android.sh  # arkada çalma hizmeti, Android 6, 9 ve 14 benzetiminde (önce npm run apk)
 npm run apk     # build/KuranaYolculuk.apk
 ```
 
@@ -34,4 +38,7 @@ Sesler inmemişse uygulama onları internetten çalar. Hepsi paketteyse APK inte
 | Sure sesleri | Mahmud Halil el-Husarî, muallim okuyuşu, everyayah.com |
 | Kelime sesleri | Quran.com kelime kelime okuma |
 | Harf adları | `razunatmohammed88-cyber/arabic-alphabet-audio` (MIT), `tools/harf_sesleri.py` ile hazırlandı |
+| Namaz adımları | Diyanet Namaz Portalı (namaz.diyanet.gov.tr) ve islamveihsan.com ile karşılaştırıldı; anlatım ve çizimler bu uygulamanın |
+| Namaz duaları | Metin: Diyanet Namaz Portalı. Diyanet’in ses kayıtları pakete kopyalanmaz, bağlantıyla açılır |
+| Eûzü ve Rabbenâ duaları | Husarî, everyayah.com |
 | Arayüz yazı tipleri | Baloo 2, Nunito (OFL) |

@@ -20,7 +20,7 @@ window.Ses = (() => {
   }
   // Önce telefondaki dosya, yoksa internet. Tamamlanırsa true, yarıda kesilirse false.
   async function cal(anahtar, hiz) {
-    dur(); const benim = sira
+    dur(); arkaSus(); const benim = sira
     const [tur, k] = [anahtar.slice(0, anahtar.indexOf('/')), anahtar.slice(anahtar.indexOf('/') + 1)]
     el.volume = DUZEY[tur] || 1
     try { return await tek('audio/' + anahtar + '.mp3', hiz) } catch (e) {
@@ -30,10 +30,11 @@ window.Ses = (() => {
       return false
     }
   }
+  const arkaSus = () => { if (window.Arka) Arka.sustur() }
   function sus() { if (window.Android) Android.sus(); else if (window.speechSynthesis) speechSynthesis.cancel() }
   const arapca = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]+/g
   function anlat(metin) {
-    dur(); const t = metin.replace(arapca, ' ')
+    dur(); arkaSus(); const t = metin.replace(arapca, ' ')
     if (window.Android) return Android.konus(t)
     if (!window.speechSynthesis) return
     const u = new SpeechSynthesisUtterance(t), v = speechSynthesis.getVoices().find(v => /^tr/i.test(v.lang))
@@ -56,7 +57,7 @@ window.Ses = (() => {
   const kayit = {
     var: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder),
     async basla() {
-      dur(); akis = await navigator.mediaDevices.getUserMedia({ audio: true })
+      dur(); arkaSus(); akis = await navigator.mediaDevices.getUserMedia({ audio: true })
       const parca = [], a = akis, k = kayitci = new MediaRecorder(a)
       k.ondataavailable = e => parca.push(e.data)
       k.sonuc = new Promise(r => { k.onstop = () => { a.getTracks().forEach(t => t.stop()); r(URL.createObjectURL(new Blob(parca, { type: k.mimeType }))) } })
@@ -67,7 +68,8 @@ window.Ses = (() => {
   }
   return {
     cal, dur, anlat, tin, kayit, el,
-    async calUrl(u) { dur(); el.volume = 1; try { return await tek(u) } catch (_) { return false } },
+    uzak: a => { const [t, k] = a.split('/'); return UZAK[t] ? UZAK[t](k) : '' },
+    async calUrl(u) { dur(); arkaSus(); el.volume = 1; try { return await tek(u) } catch (_) { return false } },
     ayet: k => { const [s, a] = k.split(':'); return 'sure/' + p3(s) + p3(a) },
     kelime: k => 'kelime/' + k.split(':').map(p3).join('_'),
     bekle: ms => { const b = sira; return new Promise(r => setTimeout(() => r(b === sira), ms)) },

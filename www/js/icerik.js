@@ -28,13 +28,14 @@ window.HARFLER = [
   ['ن', 'Nun', 'Dil ucu', 'Dil ucu üst ön dişlerin damağına değer, ses burundan gelir.'],
   ['و', 'Vav', 'Dudaklar', 'Dudaklar yuvarlanır. Dişler dudağa değmez; İngilizcedeki w gibidir.'],
   ['ه', 'He', 'Boğaz', 'Boğazın en altından çıkan hafif bir h sesidir.'],
+  ['لا', 'Lamelif', 'Dil ucu', 'Lam ile elifin birleşik yazılışıdır. Ayrı bir harf sesi yoktur; ikisi birlikte, uzatılarak lâ diye okunur.'],
   ['ي', 'Ye', 'Dil ortası', 'Dilin ortasından çıkar. Türkçedeki y gibidir.'],
-].map(([h, ad, yer, tarif, kalin]) => ({ h, ad, yer, tarif, kalin: !!kalin, ses: 'harf/' + h.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') }))
+].map(([h, ad, yer, tarif, kalin]) => ({ h, ad, yer, tarif, kalin: !!kalin, ses: 'harf/' + (h.length > 1 ? 'lamelif' : h.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')) }))
 
 window.AYRIK = 'ادذرزو' // kendinden sonraki harfe bağlanmaz
 
 window.UNITELER = [
-  { ad: 'Harfler', alt: '28 harfi dinleyerek tanı', dersler: [0, 1, 2, 3, 4, 5, 6].map(i => ({ id: 'h' + i, tur: 'harf', bas: i * 4 }))
+  { ad: 'Harfler', alt: '29 harfi dinleyerek tanı', dersler: [0, 1, 2, 3, 4, 5, 6].map(i => ({ id: 'h' + i, tur: 'harf', bas: i * 4, son: i < 6 ? i * 4 + 4 : 29 }))
     .concat({ id: 'benzer', tur: 'benzer', ad: 'Benzeyen sesler', gruplar: ['سصث', 'تط', 'ذزظض', 'حخه', 'قك', 'اع'] }) },
   { ad: 'Harfler birleşiyor', alt: 'Kelimede harflerin şekli değişir', dersler: [{ id: 'sekil', tur: 'sekil', ad: 'Başta, ortada, sonda' }] },
   { ad: 'Harekeler', alt: 'Harfe ses veren işaretler', dersler: [

@@ -15,6 +15,12 @@ p3 = lambda k: [f'{int(x):03d}' for x in k.split(':')]
 IS = [(f"https://everyayah.com/data/Husary_Muallim_128kbps/{''.join(p3(k))}.mp3", AU / 'sure' / (''.join(p3(k)) + '.mp3'), '56k') for k in L['ayet']]
 IS += [(f"https://audio.qurancdn.com/wbw/{'_'.join(p3(k))}.mp3", AU / 'kelime' / ('_'.join(p3(k)) + '.mp3'), '40k') for k in L['kelime']]
 
+# Aynı okuyucudan, namaz için kesilen parçalar: (kaynak, hedef, [(başlangıç, bitiş) sn], arada bırakılan sessizlik).
+# 2:201'de dua dördüncü kelimede başlar; sınırlar Quran.com'un bu kayıt için yayımladığı kelime zamanlarıdır
+# (api/v4/recitations/12/by_ayah/2:201?fields=segments). Ortadaki 11 saniyelik sessizlik kısaltılır.
+OZEL = [('Husary_128kbps/audhubillah', 'dua/euzu', [(0, 5.3)], 0),
+        ('Husary_Muallim_128kbps/002201', 'dua/rabbena', [(4.3, 13.6), (24.5, 36)], 1.5)]
+
 
 def getir(url):
     r = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
@@ -37,6 +43,20 @@ def indir(x):
         gec.rename(hedef)
     except Exception as e:
         return f'{url}: {e}'
+
+
+def ozel(x):
+    kaynak, ad, parca, ara = x
+    hedef = AU / (ad + '.mp3')
+    if hedef.exists():
+        return
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    f = ''.join(f'[0:a]atrim={a}:{b},asetpts=PTS-STARTPTS,afade=t=in:d=0.02{f",apad=pad_dur={ara}" if i < len(parca) - 1 else ""}[p{i}];' for i, (a, b) in enumerate(parca))
+    try:
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '-', '-filter_complex', f + ''.join(f'[p{i}]' for i in range(len(parca))) + f'concat=n={len(parca)}:v=0:a=1',
+                        '-ac', '1', '-ar', '44100', '-b:a', '56k', '-map_metadata', '-1', str(hedef)], input=getir(f'https://everyayah.com/data/{kaynak}.mp3'), check=True)
+    except Exception as e:
+        return f'{kaynak}: {e}'
 
 
 def iskelet(s):  # yalnız harf iskeleti: hareke ve yazım farkları atılır
@@ -63,12 +83,12 @@ def dogrula():
 
 
 if '--kontrol' in sys.argv:
-    eksik = sum(not h.exists() for _, h, _ in IS)
-    print('eksik ses:', eksik, '/', len(IS))
+    eksik = sum(not h.exists() for _, h, _ in IS) + sum(not (AU / (x[1] + '.mp3')).exists() for x in OZEL)
+    print('eksik ses:', eksik, '/', len(IS) + len(OZEL))
     sys.exit(eksik > 0)
 if '--dogrula' in sys.argv:
     sys.exit(dogrula())
 with ThreadPoolExecutor(16) as h:
-    hatalar = [x for x in h.map(indir, IS) if x]
-print(len(IS) - len(hatalar), 'ses hazır,', len(hatalar), 'hata', *hatalar[:10], sep='\n')
+    hatalar = [x for x in [*h.map(indir, IS), *h.map(ozel, OZEL)] if x]
+print(len(IS) + len(OZEL) - len(hatalar), 'ses hazır,', len(hatalar), 'hata', *hatalar[:10], sep='\n')
 sys.exit(bool(hatalar))

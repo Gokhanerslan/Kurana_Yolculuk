@@ -119,7 +119,7 @@ const out = { sureler, hareke, kelimeler, besmele: verse(1, 1).w }
 writeFileSync(new URL('js/data.js', WWW), '// tools/build_data.mjs tarafından üretildi; elle değiştirmeyin.\nwindow.VERI=' + JSON.stringify(out) + ';\n')
 const refs = new Set([...Object.values(hareke).flat().map(x => x[2]), ...Object.values(kelimeler).flat().map(x => x[1]),
   ...sureler.flatMap(s => s.ay.flatMap(a => a.w.map((_, i) => `${a.k}:${i + 1}`)))])
-const list = { ayet: [...new Set(sureler.flatMap(s => s.ay.map(a => a.k)))], kelime: Object.fromEntries([...refs].map(r => { const [s, a, i] = r.split(':'); return [r, ayahs.get(`${s}:${a}`)[i - 1]] })) }
+const list = { ayet: [...new Set(sureler.flatMap(s => s.ay.map(a => a.k))), '14:41' /* Rabbenağfirlî */], kelime: Object.fromEntries([...refs].map(r => { const [s, a, i] = r.split(':'); return [r, ayahs.get(`${s}:${a}`)[i - 1]] })) }
 writeFileSync(new URL('ses-listesi.json', import.meta.url), JSON.stringify(list))
 for (const [a, b] of [['@quran.ws/text/data/UthmanicHafs-v-3.0.ttf', 'hafs.ttf'],
   ...['latin', 'latin-ext'].flatMap(x => [[`@fontsource/baloo-2/files/baloo-2-${x}-700-normal.woff2`, `baloo-${x}.woff2`], ...[500, 800].map(w => [`@fontsource/nunito/files/nunito-${x}-${w}-normal.woff2`, `nunito-${x}-${w}.woff2`])])])
