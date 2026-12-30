@@ -87,8 +87,11 @@ public class AnaEkran extends Activity {
     @Override protected void onResume() { super.onResume(); web.onResume(); }
     @Override protected void onDestroy() { if (tts != null) tts.shutdown(); web.destroy(); super.onDestroy(); }
 
-    /** Yalnızca Türkçe anlatım için; Arapça metin buraya gönderilmez. */
     private class Kopru {
+        /** Öğrencinin ilerlemesi: telefonda, uygulamanın kendi deposunda durur. */
+        @JavascriptInterface public String oku() { return getSharedPreferences("ilerleme", MODE_PRIVATE).getString("durum", ""); }
+        @JavascriptInterface public void yaz(String m) { getSharedPreferences("ilerleme", MODE_PRIVATE).edit().putString("durum", m).commit(); }
+        /** Yalnızca Türkçe anlatım için; Arapça metin buraya gönderilmez. */
         @JavascriptInterface public void konus(final String m) {
             if (ttsHazir) tts.speak(m, TextToSpeech.QUEUE_FLUSH, null, "anlat");
         }

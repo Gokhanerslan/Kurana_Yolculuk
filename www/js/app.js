@@ -10,12 +10,20 @@
   const RENK = ['#c93a25', '#0d7c77', '#7a4bb5', '#a35a00', '#1558c9']
   const ANAHTAR = 'kurana-yolculuk-1'
   let D
-  try { D = JSON.parse(localStorage.getItem(ANAHTAR)) } catch (_) { }
-  if (!D || !Array.isArray(D.kisiler)) D = { aktif: null, kisiler: [
-    { id: 'a', ad: 'Ben', renk: RENK[1], buyuk: false, cocuk: false, bitti: {} },
-    { id: 'b', ad: 'Annem', renk: RENK[2], buyuk: true, cocuk: false, bitti: {} },
-    { id: 'c', ad: 'Çocuğum', renk: RENK[0], buyuk: false, cocuk: true, bitti: {} }], sure: { tekrar: 1, hiz: 1, ara: false, renk: true, meal: false } }
-  const kaydet = () => { try { localStorage.setItem(ANAHTAR, JSON.stringify(D)) } catch (_) { } }
+  // Telefon paketinde kayıt Android'in kalıcı deposundadır: file:// ile açılan sayfanın localStorage'ı kaybolabiliyor.
+  // Android deposu boşsa (1.1 ve öncesi) eski kayıt localStorage'dan alınıp oraya taşınır.
+  const kopru = window.Android && Android.oku ? Android : null
+  for (const oku of [() => kopru && kopru.oku(), () => localStorage.getItem(ANAHTAR)]) if (!D) try { D = JSON.parse(oku()) } catch (_) { }
+  const yeniKisi = (ad, i) => ({ id: 'k' + Date.now(), ad, renk: RENK[i % RENK.length], buyuk: false, anlat: false, bitti: {}, hafiza: {} })
+  if (!D || !Array.isArray(D.kisiler)) D = { aktif: null, kisiler: [], sure: { tekrar: 1, hiz: 1, ara: false, renk: true, meal: false } }
+  // Eski sürümden geçiş: hazır gelen aile adları genelleşir, hiç kullanılmamış olanlar kalkar, ilerleme korunur
+  D.kisiler = D.kisiler.filter(k => !({ a: 'Ben', b: 'Annem', c: 'Çocuğum' }[k.id] === k.ad && !Object.keys(k.bitti).length && k.id !== D.aktif))
+  D.kisiler.forEach((k, i) => {
+    if ({ a: 'Ben', b: 'Annem', c: 'Çocuğum' }[k.id] === k.ad) k.ad = 'Öğrenci ' + (i + 1)
+    if (k.anlat === undefined) { k.anlat = !!k.cocuk; delete k.cocuk }
+  })
+  const kaydet = () => { const m = JSON.stringify(D); if (kopru) kopru.yaz(m); try { localStorage.setItem(ANAHTAR, m) } catch (_) { } }
+  if (kopru && D.kisiler.length) kaydet()
   const kisi = () => D.kisiler.find(k => k.id === D.aktif)
   const bitir = (id, y) => { const k = kisi(); if ((k.bitti[id] || 0) < y) k.bitti[id] = y; kaydet() }
   const yuz = k => `<span class="yuz" style="background:${esc(k.renk)}">${esc((k.ad.trim()[0] || '?').toLocaleUpperCase('tr'))}</span>`
@@ -30,7 +38,7 @@
   const alt = a => `<nav class="alt">${[['', 'اقرأ', 'Dersler'], ['sureler', 'سورة', 'Sureler'], ['tecvid', 'مدّ', 'Tecvid'], ['harfler', 'ابت', 'Harfler']].map(([h, i, t]) => `<a href="#/${h}" class="${a === h ? 'on' : ''}"${a === h ? ' aria-current="page"' : ''}><span class="ar" aria-hidden="true">${i}</span>${t}</a>`).join('')}</nav>`
   const anlatKutu = m => `<div class="anlat"><button class="yv" data-anlat="${esc(m)}" aria-label="Anlatımı dinle">${ik('ses')}</button><p>${esc(m)}</p></div>`
   document.addEventListener('click', e => { const b = e.target.closest('[data-anlat]'); if (b) Ses.anlat(b.dataset.anlat) })
-  const cocukAnlat = m => { if (kisi().cocuk) Ses.anlat(m) }
+  const otoAnlat = m => { if (kisi().anlat) Ses.anlat(m) }
   // Kelimede aranan işareti taşıyan harfleri boyar
   const VURGU = {
     cezm: /.\u06E1/g, sedde: /.[\u064B-\u0650]?\u0651[\u064B-\u0650]?/g, tenvin: /.[\u064B-\u064D\u08F0-\u08F2]/g,
@@ -56,11 +64,19 @@
 
   // ---------- kişi seçimi ----------
   function kisiler() {
+    const ilk = !D.kisiler.length
     app.innerHTML = `<header class="ust ana"><div class="ic"><div><h1>Kur'an'a Yolculuk</h1><p>Sıfırdan, dinleyerek</p></div></div>${lale}</header>
-    <main class="kap"><h2>Kim öğreniyor?</h2><div class="liste">${D.kisiler.map(k => `<button class="satir" data-k="${esc(k.id)}">${yuz(k)}<span class="bas">${esc(k.ad)}</span><svg class="i"><use href="#ileri"/></svg></button>`).join('')}</div>
-    <p style="margin-top:18px"><button class="dgm ikinci" id="ekle">Kişi ekle</button></p></main>`
+    <main class="kap">${ilk ? '' : `<h2>Kim çalışacak?</h2><div class="liste">${D.kisiler.map(k => `<button class="satir" data-k="${esc(k.id)}">${yuz(k)}<span class="bas">${esc(k.ad)}</span>${ik('ileri')}</button>`).join('')}</div>`}
+    <form id="yeni"${ilk ? '' : ' style="margin-top:34px"'}><h2>${ilk ? 'Hoş geldin' : 'Yeni kişi ekle'}</h2>
+      <label class="alan">Adın<input type="text" id="yad" maxlength="20" autocomplete="off" placeholder="İstersen boş bırak"></label>
+      <label class="tik"><input type="checkbox" id="ybuyuk"><span>Büyük yazı<small>Yazılar ve ayetler daha iri görünür</small></span></label>
+      <label class="tik"><input type="checkbox" id="yanlat"><span>Sesli anlatım<small>Açıklamalar kendiliğinden okunur; okuma bilmeyenler için</small></span></label>
+      <p style="margin-top:18px"><button class="dgm${ilk ? '' : ' ikinci'}">${ilk ? 'Başla' : 'Ekle'}</button></p></form></main>`
     $$('[data-k]').forEach(b => b.onclick = () => { D.aktif = b.dataset.k; kaydet(); git('/'); ciz() })
-    $('#ekle').onclick = () => { const k = { id: 'k' + Date.now(), ad: 'Yeni kişi', renk: RENK[D.kisiler.length % 5], buyuk: false, cocuk: false, bitti: {} }; D.kisiler.push(k); D.aktif = k.id; kaydet(); git('/ayar') }
+    $('#yeni').onsubmit = e => {
+      e.preventDefault(); const k = yeniKisi($('#yad').value.trim() || 'Öğrenci ' + (D.kisiler.length + 1), D.kisiler.length)
+      k.buyuk = $('#ybuyuk').checked; k.anlat = $('#yanlat').checked; D.kisiler.push(k); D.aktif = k.id; kaydet(); git('/'); ciz()
+    }
   }
   const lale = `<div class="laleler" aria-hidden="true"><svg><use href="#lale"/></svg><svg><use href="#lale"/></svg><svg><use href="#lale"/></svg></div>`
 
@@ -69,9 +85,11 @@
     app.innerHTML = ust('Ayarlar', '#/') + `<main class="kap"><label class="alan">Ad<input type="text" id="ad" maxlength="20" value="${esc(k.ad)}"></label>
     <div class="alan">Renk<div class="renkler" style="margin-top:8px">${RENK.map((r, i) => `<button style="background:${r}" data-r="${r}" aria-label="Renk ${i + 1}" aria-pressed="${r === k.renk}"></button>`).join('')}</div></div>
     <label class="tik"><input type="checkbox" id="buyuk"${k.buyuk ? ' checked' : ''}><span>Büyük yazı<small>Yazılar ve ayetler daha iri görünür</small></span></label>
-    <label class="tik"><input type="checkbox" id="cocuk"${k.cocuk ? ' checked' : ''}><span>Çocuk modu<small>Anlatımlar kendiliğinden sesli okunur</small></span></label>
+    <label class="tik"><input type="checkbox" id="anlat"${k.anlat ? ' checked' : ''}><span>Sesli anlatım<small>Açıklamalar kendiliğinden okunur; okuma bilmeyenler için</small></span></label>
     <p style="margin-top:22px"><a class="dgm" href="#/">Tamam</a></p>
     <p style="margin-top:34px"><button class="dgm ikinci" id="sifir">İlerlemeyi sıfırla</button>${D.kisiler.length > 1 ? ' <button class="dgm ikinci" id="sil">Bu kişiyi sil</button>' : ''}</p>
+    <h2 style="margin-top:34px">Tekrar nasıl çalışır?</h2>
+    <p class="not">Öğrendiğin her harf, kelime ve sure 1, 3, 7, 14, 30, 60 ve 120 gün aralıklarla yeniden sorulur. Bildikçe ara uzar, unutunca ertesi gün geri gelir. Kendini sınamak ve tekrarı günlere yaymak, öğrenme araştırmalarında en çok işe yarayan iki yöntemdir (Dunlosky ve ark., 2013; Cepeda ve ark., 2008).</p>
     <h2 style="margin-top:34px">Sesler nereden geliyor?</h2>
     <p class="not">Sureler: Mahmud Halil el-Husarî, öğretici (muallim) okuyuşu, everyayah.com. Kelimeler: Quran.com kelime kelime okuma. Harf adları: arabic-alphabet-audio kayıtları (MIT lisansı). Türkçe anlatımı telefonun kendi sesi okur; Arapça hiçbir zaman bilgisayar sesiyle okutulmaz.</p>
     <p class="not">Metin ve yazı tipi: Kral Fehd Mushaf Basım Kurumu (Hafs), @quran.ws/text. Tecvid işaretleri: @quran.ws/tajweed. Meal: quran-cloud paketi.</p>
@@ -79,11 +97,17 @@
     $('#ad').oninput = e => { k.ad = e.target.value; kaydet() }
     $$('[data-r]').forEach(b => b.onclick = () => { k.renk = b.dataset.r; kaydet(); $$('[data-r]').forEach(x => x.setAttribute('aria-pressed', x === b)) })
     $('#buyuk').onchange = e => { k.buyuk = e.target.checked; kaydet(); boyut() }
-    $('#cocuk').onchange = e => { k.cocuk = e.target.checked; kaydet() }
+    $('#anlat').onchange = e => { k.anlat = e.target.checked; kaydet() }
     const iki = (d, soru, is) => { if (d) d.onclick = () => { if (d.dataset.e) return is(); d.dataset.e = 1; d.textContent = soru } }
-    iki($('#sifir'), 'Emin misin? Tekrar dokun', () => { k.bitti = {}; kaydet(); bildir('İlerleme sıfırlandı'); ayar() })
+    iki($('#sifir'), 'Emin misin? Tekrar dokun', () => { k.bitti = {}; k.hafiza = {}; kaydet(); bildir('İlerleme sıfırlandı'); ayar() })
     iki($('#sil'), 'Silinsin mi? Tekrar dokun', () => { D.kisiler = D.kisiler.filter(x => x !== k); D.aktif = null; kaydet(); git('/'); ciz() })
   }
+  // Tekrar özelliğinden önce bitirilmiş dersler de tekrara girer
+  D.kisiler.filter(k => !k.hafiza).forEach(k => {
+    k.hafiza = {}; const g = Hafiza.gun(), ekle = o => k.hafiza[o] = [0, g]
+    for (const d of UNITELER.flatMap(u => u.dersler)) if (k.bitti[d.id]) { if (d.tur === 'harf') HARFLER.slice(d.bas, d.bas + 4).forEach(h => ekle('h:' + h.h)); if (d.liste) VERI.kelimeler[d.liste].slice(0, 6).forEach(w => ekle('k:' + w[1])) }
+    VERI.sureler.forEach(s => { if (k.bitti['s' + s.id]) ekle('s:' + s.id) }); kaydet()
+  })
   const boyut = () => document.body.classList.toggle('buyuk', !!(kisi() && kisi().buyuk))
 
   // ---------- ana sayfa ----------
@@ -91,51 +115,122 @@
   const dersAd = d => d.ad || HARFLER.slice(d.bas, d.bas + 4).map(h => h.ad).join(', ')
   const dersAr = d => d.tur === 'harf' ? HARFLER.slice(d.bas, d.bas + 4).map(h => h.h).join(' ') : d.isaret || { benzer: 'س ص ث', sekil: 'ع ـعـ ـع', hsinav: 'بَ بِ بُ', kelime: d.liste && VERI.kelimeler[d.liste][d.id === 'oku' ? 6 : 1][0] }[d.tur]
   function ana() {
-    const k = kisi(), sirada = DERS.find(d => !k.bitti[d.id]), n = DERS.filter(d => k.bitti[d.id]).length
+    const k = kisi(), sirada = DERS.find(d => !k.bitti[d.id]), n = DERS.filter(d => k.bitti[d.id]).length, o = Hafiza.ozet(k.hafiza), q = Math.min(o.bugun, Hafiza.OTURUM)
     app.innerHTML = `<header class="ust ana"><div class="ic"><a class="kisi" href="#/kisiler" aria-label="Kişi değiştir">${yuz(k)}${esc(k.ad)}</a>
-      <div><h1>${n ? 'Kaldığın yerden devam' : 'Haydi başlayalım'}</h1><p>${DERS.length} dersten ${n} tanesi bitti</p></div>
-      <a class="dgm" href="#/${sirada ? 'ders/' + sirada.id : 'sureler'}">${ik('cal')}${sirada ? 'Derse gir' : 'Surelere geç'}</a></div>${lale}</header>
-    <main class="kap" style="padding-top:0">${UNITELER.map(u => `<section class="unite"><h2>${u.ad}</h2><p>${u.alt}</p><div class="dersler">${u.dersler.map(d => {
+      <div><h1>${q ? 'Önce tekrar' : n ? 'Kaldığın yerden devam' : 'Haydi başlayalım'}</h1><p>${q ? `Bugün ${q} soru var. Unutmadan pekiştir.` : `${DERS.length} dersten ${n} tanesi bitti`}</p></div>
+      ${q ? `<a class="dgm" href="#/tekrar">${ik('cal')}Tekrara başla</a>` : ''}<a class="dgm${q ? ' acik' : ''}" href="#/${sirada ? 'ders/' + sirada.id : 'sureler'}">${q ? '' : ik('cal')}${sirada ? 'Derse gir' : 'Surelere geç'}</a></div>${lale}</header>
+    <main class="kap" style="padding-top:0">${hafizaKutu(o)}${UNITELER.map(u => `<section class="unite"><h2>${u.ad}</h2><p>${u.alt}</p><div class="dersler">${u.dersler.map(d => {
       const y = k.bitti[d.id]; return `<a class="ders${y ? ' bitti' : ''}${d === sirada ? ' sirada' : ''}" href="#/ders/${d.id}"><span class="ar" lang="ar">${dersAr(d)}</span><b>${dersAd(d)}</b>${y ? yildizlar(y) : ''}</a>`
     }).join('')}</div></section>`).join('')}
     <section class="unite"><p><a class="dgm ikinci" href="#/ayar">Ayarlar ve kaynaklar</a></p></section></main>` + alt('')
   }
 
+  function hafizaKutu(o) {
+    if (!o.toplam) return ''
+    const p = [['kalici', 'kalıcı'], ['pekisen', 'pekişiyor'], ['yeni', 'yeni']]
+    return `<section class="unite hafiza"><h2>Hafızan</h2><div class="hcubuk" aria-hidden="true">${p.map(([c]) => o[c] ? `<i class="${c}" style="flex:${o[c]}"></i>` : '').join('')}</div>
+      <div class="hsayi">${p.map(([c, t]) => `<span class="${c}"><b>${o[c]}</b> ${t}</span>`).join('')}</div>${o.bugun ? '' : `<p>Bugünün tekrarı tamam. Sıradaki tekrar ${o.sonraki === 1 ? 'yarın' : o.sonraki + ' gün sonra'}.</p>`}</section>`
+  }
+
   // ---------- sınav ----------
-  // sorular: [{ses, soru, secenek:[{html,dogru,ses?}], kel}]
-  function sinav(ders, sorular, basla) {
-    let i = 0, hata = 0; const kap = $('main')
-    const sor = () => {
-      const s = sorular[i]; let kilit = false, ilk = true
-      kap.innerHTML = `<div class="cubuk"><i style="width:${i / sorular.length * 100}%"></i></div><div class="soru"><h2>${s.soru}</h2>${s.gor || ''}${s.ses ? `<button class="dgm" id="dinle">${ik('ses')}Dinle</button>` : ''}</div>
+  // soru: {oge, soru, ses?, gor?, secenek:[{html,dogru}], kel?, sonra?} ya da kendi kendine: {oge, soru, gor, soyle:1, ses}
+  // İlk seferde bilinemeyen soru, bilinene kadar oturumun sonunda yeniden gelir.
+  function sinav(sorular, bitince) {
+    let i = 0, hata = 0; const kap = $('main'), asil = sorular.length, islendi = new Map(); sorular = [...sorular]
+    const sonuc = (s, bildi) => {
+      // Bir öğe oturumda bir kez işlenir; aynı öğe sonra yanlış yapılırsa yanlış sayılır
+      if (s.oge && !s.yine) { const once = islendi.get(s.oge); if (once === undefined || (once && !bildi)) { Hafiza.isle(kisi().hafiza, s.oge, bildi); islendi.set(s.oge, bildi); kaydet() } }
+      if (!bildi) { if (!s.yine) hata++; sorular.push({ ...s, yine: 1, secenek: s.secenek && karistir(s.secenek) }) }
+    }
+    const ileri = () => { if (++i < sorular.length) return sor(); Ses.dur(); bitince(kap, hata, asil) }
+    const cubuk = () => `<div class="cubuk"><i style="width:${i / sorular.length * 100}%"></i></div>`
+    function sor() {
+      const s = sorular[i]; scrollTo(0, 0); if (s.soyle) return soyle(s)
+      let kilit = false, ilk = true
+      kap.innerHTML = `${cubuk()}<div class="soru">${s.yine ? '<p class="not">Bir daha deneyelim</p>' : ''}<h2>${s.soru}</h2>${s.gor || ''}${s.ses ? `<button class="dgm" id="dinle">${ik('ses')}Dinle</button>` : ''}</div>
         <div class="dortlu">${s.secenek.map((c, j) => `<button class="sec${s.kel ? ' kel' : ''}" data-j="${j}">${c.html}</button>`).join('')}</div>`
       const dinle = () => Ses.cal(s.ses)
-      if (s.ses) { $('#dinle').onclick = dinle; if (kisi().cocuk && i === 0) setTimeout(dinle, 300); else dinle() }
+      if (s.ses) { $('#dinle').onclick = dinle; dinle() } else Ses.dur()
       $$('.sec', kap).forEach(b => b.onclick = async () => {
         if (kilit) return; const c = s.secenek[b.dataset.j]
-        if (!c.dogru) { b.classList.add('yanlis'); b.disabled = true; if (ilk) { hata++; ilk = false } Ses.tin(false); if (s.ses) setTimeout(() => !kilit && b.isConnected && dinle(), 350); return }
-        kilit = true; b.classList.add('dogru'); Ses.tin(true)
+        if (!c.dogru) { b.classList.add('yanlis'); b.disabled = true; if (ilk) { ilk = false; sonuc(s, false) } Ses.tin(false); if (s.ses) setTimeout(() => !kilit && b.isConnected && dinle(), 350); return }
+        kilit = true; b.classList.add('dogru'); Ses.tin(true); if (ilk) sonuc(s, true)
         await new Promise(r => setTimeout(r, 420)); if (!b.isConnected) return
-        await Promise.race([Ses.cal(s.sonra || s.ses), new Promise(r => setTimeout(r, 4000))]); if (!b.isConnected) return
-        ++i < sorular.length ? sor() : son()
+        await Promise.race([Ses.cal(s.sonra || s.ses), new Promise(r => setTimeout(r, 4000))]); if (b.isConnected) ileri()
       })
     }
-    const son = () => {
-      Ses.dur(); const y = hata <= 1 ? 3 : hata <= sorular.length / 2 ? 2 : 1; bitir(ders.id, y)
-      const s = DERS[DERS.indexOf(ders) + 1]
-      kap.innerHTML = `<div class="son"><svg class="lale" aria-hidden="true"><use href="#lale"/></svg>${yildizlar(y)}<h2>${y === 3 ? 'Maşallah!' : 'Aferin!'}</h2><p>${hata ? `${sorular.length} sorudan ${sorular.length - hata} tanesini ilk seferde bildin.` : 'Hepsini ilk seferde bildin.'}</p>
-        <div class="sirali">${s ? `<a class="dgm" href="#/ders/${s.id}">Sonraki ders</a>` : '<a class="dgm" href="#/sureler">Surelere geç</a>'}<button class="dgm ikinci" id="tek">Tekrar çalış</button></div></div>`
-      $('#tek').onclick = basla; cocukAnlat(y === 3 ? 'Maşallah, çok güzel!' : 'Aferin, bitirdin!')
+    // Önce hatırla ve sesli söyle, sonra dinleyip kendini değerlendir
+    function soyle(s) {
+      Ses.dur(); otoAnlat(s.soru)
+      kap.innerHTML = `${cubuk()}<div class="soru">${s.yine ? '<p class="not">Bir daha deneyelim</p>' : ''}<h2>${s.soru}</h2>${s.gor}<div id="ac"><button class="dgm" id="kontrol">${ik('ses')}Söyledim, kontrol et</button></div></div>`
+      $('#kontrol').onclick = () => {
+        $('#ac').innerHTML = `${s.cevap || ''}<p><button class="dgm ikinci" id="dinle">${ik('ses')}Tekrar dinle</button></p><h3 style="margin-top:18px">Doğru söyledin mi?</h3><div class="sirali"><button class="dgm ikinci" id="hayir">Çalışmam gerek</button><button class="dgm" id="evet">Evet, bildim</button></div>`
+        const dinle = s.dinle || (() => Ses.cal(s.ses)); $('#dinle').onclick = dinle; dinle()
+        $('#evet').onclick = () => { sonuc(s, true); ileri() }; $('#hayir').onclick = () => { sonuc(s, false); ileri() }
+      }
     }
     sor()
   }
+  const sonEkran = (kap, y, baslik, m, dugmeler) => { kap.innerHTML = `<div class="son"><svg class="lale" aria-hidden="true"><use href="#lale"/></svg>${y ? yildizlar(y) : ''}<h2>${baslik}</h2>${m}<div class="sirali">${dugmeler}</div></div>`; scrollTo(0, 0) }
+  function dersSinavi(ders, sorular, basla) {
+    sinav(sorular, (kap, hata, n) => {
+      const y = hata <= 1 ? 3 : hata <= n / 2 ? 2 : 1, s = DERS[DERS.indexOf(ders) + 1]; bitir(ders.id, y)
+      sonEkran(kap, y, y === 3 ? 'Maşallah!' : 'Aferin!', `<p>${hata ? `${n} sorudan ${n - hata} tanesini ilk seferde bildin.` : 'Hepsini ilk seferde bildin.'}</p><p>Unutmaman için bunları yarın yeniden soracağım.</p>`,
+        `${s ? `<a class="dgm" href="#/ders/${s.id}">Sonraki ders</a>` : '<a class="dgm" href="#/sureler">Surelere geç</a>'}<button class="dgm ikinci" id="tek">Tekrar çalış</button>`)
+      $('#tek').onclick = basla; otoAnlat(y === 3 ? 'Maşallah, çok güzel!' : 'Aferin, bitirdin!')
+    })
+  }
+
+  // ---------- öğeden soru üretme ----------
+  const BENZER = UNITELER.flatMap(u => u.dersler).find(d => d.gruplar).gruplar
+  const KEL = new Map(); for (const l of [...Object.values(VERI.kelimeler), VERI.hareke.ustun.map(x => [x[1], x[2]])]) for (const w of l) if (!KEL.has(w[1])) KEL.set(w[1], [w, l])
   const harfSec = (h, digerleri) => karistir([h, ...karistir(digerleri.filter(x => x !== h)).slice(0, 3)]).map(x => ({ html: `<span class="ar">${x.h}</span>`, dogru: x === h }))
-  const kelimeSinav = liste => karistir(liste).slice(0, 6).map(w => ({ soru: 'Hangi kelimeyi duydun?', ses: Ses.kelime(w[1]), kel: 1, secenek: karistir([w, ...karistir(liste.filter(x => x !== w)).slice(0, 3)]).map(x => ({ html: `<span class="ar">${x[0]}</span>`, dogru: x === w })) }))
+  const kelimeSoru = (w, liste) => ({ oge: 'k:' + w[1], soru: 'Hangi kelimeyi duydun?', ses: Ses.kelime(w[1]), kel: 1, secenek: karistir([w, ...karistir(liste.filter(x => x !== w)).slice(0, 3)]).map(x => ({ html: `<span class="ar">${x[0]}</span>`, dogru: x === w })) })
+  const kelimeSinav = liste => karistir(liste).slice(0, 6).map(w => kelimeSoru(w, liste))
   const HR = { ustun: '\u064E', esre: '\u0650', otre: '\u064F' }, HAD = { ustun: 'Üstün', esre: 'Esre', otre: 'Ötre' }
-  const harekeSinav = turler => karistir(karistir(turler.flatMap(t => VERI.hareke[t].filter(x => x[3] === undefined).map(x => [t, x]))).slice(0, 8)).map(([t, x]) => {
+  const harekeSoru = (t, x) => {
     const h = x[0][0]
-    return { soru: 'Kelime hangi heceyle başlıyor?', ses: Ses.kelime(x[2]), kel: 1, secenek: karistir(Object.keys(HR)).map(k => ({ html: `<span><span class="ar">${(h === 'أ' || h === 'إ' ? (k === 'esre' ? 'إ' : 'أ') : h) + HR[k]}</span><br><small>${HAD[k]}</small></span>`, dogru: k === t })) }
-  })
+    return { oge: `r:${t}:${x[2]}`, soru: 'Kelime hangi heceyle başlıyor?', ses: Ses.kelime(x[2]), kel: 1, secenek: karistir(Object.keys(HR)).map(k => ({ html: `<span><span class="ar">${(h === 'أ' || h === 'إ' ? (k === 'esre' ? 'إ' : 'أ') : h) + HR[k]}</span><br><small>${HAD[k]}</small></span>`, dogru: k === t })) }
+  }
+  const harekeSinav = turler => karistir(turler.flatMap(t => VERI.hareke[t].filter(x => x[3] === undefined).map(x => [t, x]))).slice(0, 8).map(x => harekeSoru(...x))
+  const bagli = h => !AYRIK.includes(h.h), sekiller = h => [h.h, bagli(h) ? h.h + Z : h.h, bagli(h) ? Z + h.h + Z : Z + h.h, Z + h.h]
+  const sekilSoru = h => ({ oge: 'f:' + h.h, soru: 'Bu hangi harf?', gor: `<div class="ar buy">${sekiller(h)[1 + (Math.random() * 3 | 0)]}</div>`, sonra: h.ses, secenek: harfSec(h, HARFLER) })
+  const harfSoru = (h, digerleri) => ({ oge: 'h:' + h.h, soru: 'Hangi harfi duydun?', ses: h.ses, secenek: harfSec(h, digerleri) })
+  // Tekrarda soru türü adıma göre değişir: bir duyup bulma, bir görüp sesli söyleme
+  function tekrarSoru(oge, adim) {
+    const [t, ...x] = oge.split(':'), a = x.join(':')
+    if (t === 'h' || t === 'f') {
+      const h = HARFLER.find(h => h.h === a); if (!h) return
+      if (t === 'f') return sekilSoru(h)
+      if (adim % 2) return { oge, soyle: 1, soru: 'Bu harfi sesli söyle', gor: `<div class="ar buy">${h.h}</div>`, ses: h.ses, cevap: `<p class="bas" style="font-size:1.5em">${h.ad}</p>` }
+      const g = BENZER.find(g => g.includes(a)), yakin = g ? HARFLER.filter(y => y !== h && g.includes(y.h)) : []
+      return { ...harfSoru(h, HARFLER), secenek: karistir([h, ...yakin.concat(karistir(HARFLER.filter(y => y !== h && !yakin.includes(y)))).slice(0, 3)]).map(y => ({ html: `<span class="ar">${y.h}</span>`, dogru: y === h })) }
+    }
+    if (t === 'k') { const e = KEL.get(a); return e && (adim % 2 ? { oge, soyle: 1, soru: 'Bu kelimeyi sesli oku', gor: `<div class="ar buy">${e[0][0]}</div>`, ses: Ses.kelime(a) } : kelimeSoru(...e)) }
+    if (t === 'r') { const y = (VERI.hareke[x[0]] || []).find(y => y[2] === x.slice(1).join(':')); return y && harekeSoru(x[0], y) }
+    if (t === 's') {
+      const s = VERI.sureler.find(s => s.id === a); if (!s) return
+      return { oge, soyle: 1, soru: `${s.ad} suresini ezberden oku`.replace('Âyetel Kürsî suresini', 'Âyetel Kürsî’yi'), gor: '<p>Bakmadan, sesli oku. Bitirince kontrol et.</p>',
+        cevap: `<div class="ayet" style="text-align:start"><div class="ar" lang="ar">${s.ay.map(y => y.w.map(duz).join(' ')).join(' ۝ ')}</div></div>`,
+        dinle: async () => { for (const y of s.ay) if (!await Ses.cal(Ses.ayet(y.k)) || !await Ses.bekle(250)) return } }
+    }
+  }
+  function tekrar() {
+    const H = kisi().hafiza, b = Hafiza.bekleyen(H).slice(0, Hafiza.OTURUM)
+    // Türler karıştırılır, uzun süren sureler sona kalır
+    const l = karistir(b.filter(o => o[0] !== 's')).concat(b.filter(o => o[0] === 's'))
+    const sorular = []; for (const o of l) { const s = tekrarSoru(o, H[o][0]); if (s) sorular.push(s); else delete H[o] }
+    app.innerHTML = ust('Günün tekrarı', '#/') + '<main class="kap"></main>'
+    const bos = kap => sonEkran(kap, 0, 'Bugünlük tamam', '<p>Şimdi yeni bir derse geçebilirsin.</p>', '<a class="dgm" href="#/">Ana sayfa</a>')
+    if (!sorular.length) { kaydet(); return bos($('main')) }
+    sinav(sorular, (kap, hata, n) => {
+      const o = Hafiza.ozet(kisi().hafiza)
+      sonEkran(kap, 0, hata ? 'Güzel pekiştirdin' : 'Maşallah, hepsi aklında!', `<p>${n} sorudan ${n - hata} tanesini ilk seferde hatırladın.${hata ? ' Kalanları yarın yeniden soracağım.' : ''}</p>${hafizaKutu(o)}`,
+        `${o.bugun ? `<button class="dgm" id="tek">Devam et (${Math.min(o.bugun, Hafiza.OTURUM)} soru)</button>` : ''}<a class="dgm${o.bugun ? ' ikinci' : ''}" href="#/">Ana sayfa</a>`)
+      if (o.bugun) $('#tek').onclick = tekrar
+      otoAnlat(hata ? 'Güzel pekiştirdin.' : 'Maşallah, hepsi aklında!')
+    })
+  }
 
   // ---------- dersler ----------
   function ders(id) {
@@ -157,7 +252,7 @@
         const dev = $('#dev'), cal = () => calIsaretle(dev, h.ses)
         dev.onclick = cal; $('#ornek').onclick = () => Ses.cal(Ses.kelime(el[2])); kayitDugmesi($("#kayit"), () => Ses.cal(h.ses))
         if (i) $('#onc').onclick = () => { i--; goster() }
-        $('#son').onclick = () => { if (++i < 4) goster(); else sinav(d, [...karistir(hs), ...karistir(hs), ...karistir(HARFLER.slice(0, d.bas)).slice(0, 2)].map(h => ({ soru: 'Hangi harfi duydun?', ses: h.ses, secenek: harfSec(h, hs.includes(h) ? hs : HARFLER.slice(0, d.bas + 4)) })), basla) }
+        $('#son').onclick = () => { if (++i < 4) goster(); else dersSinavi(d, [...karistir(hs), ...karistir(hs), ...karistir(HARFLER.slice(0, d.bas)).slice(0, 2)].map(h => harfSoru(h, hs.includes(h) ? hs : HARFLER.slice(0, d.bas + 4))), basla) }
         cal(); scrollTo(0, 0)
       }
       goster()
@@ -166,28 +261,28 @@
       const g = d.gruplar.map(s => [...s].map(c => HARFLER.find(h => h.h === c)))
       const m = 'Bu harflerin sesleri birbirine yakındır. Sırayla dokun ve aradaki farkı dinle.'
       kap.innerHTML = anlatKutu(m) + g.map(x => `<div class="dortlu" style="grid-template-columns:repeat(${x.length},minmax(0,1fr))">${x.map(h => `<button class="sec" data-s="${h.ses}"><span><span class="ar">${h.h}</span><br>${h.ad}</span></button>`).join('')}</div>`).join('') + '<div class="sirali"><button class="dgm" id="son">Şimdi sen bul</button></div>'
-      $$('[data-s]').forEach(b => b.onclick = () => calIsaretle(b, b.dataset.s)); cocukAnlat(m)
-      $('#son').onclick = () => sinav(d, karistir(g.flatMap(x => karistir(x).slice(0, 2).map(h => ({ soru: 'Hangi harfi duydun?', ses: h.ses, secenek: karistir(x).map(y => ({ html: `<span class="ar">${y.h}</span>`, dogru: y === h })) })))).slice(0, 10), basla)
+      $$('[data-s]').forEach(b => b.onclick = () => calIsaretle(b, b.dataset.s)); otoAnlat(m)
+      $('#son').onclick = () => dersSinavi(d, karistir(g.flatMap(x => karistir(x).slice(0, 2).map(h => ({ oge: 'h:' + h.h, soru: 'Hangi harfi duydun?', ses: h.ses, secenek: karistir(x).map(y => ({ html: `<span class="ar">${y.h}</span>`, dogru: y === h })) })))).slice(0, 10), basla)
     },
     sekil(d, kap, basla) {
       const m = 'Arapça sağdan sola yazılır ve harfler birbirine bağlanır. Harfin başta, ortada ve sonda şekli biraz değişir. Kırmızı yazılan altı harf kendinden sonrakine bağlanmaz.'
-      const bag = h => !AYRIK.includes(h.h), sek = h => [h.h, bag(h) ? h.h + Z : h.h, bag(h) ? Z + h.h + Z : Z + h.h, Z + h.h]
+      const bag = bagli, sek = sekiller
       kap.innerHTML = anlatKutu(m) + `<table class="sekiller"><thead><tr><th>Sonda</th><th>Ortada</th><th>Başta</th><th>Yalnız</th></tr></thead><tbody>${HARFLER.map((h, i) => `<tr>${sek(h).reverse().map(s => `<td><button class="ar${bag(h) ? '' : ' vur'}" data-i="${i}" aria-label="${h.ad}">${s}</button></td>`).join('')}</tr>`).join('')}</tbody></table><div class="sirali"><button class="dgm" id="son">Şimdi sen bul</button></div>`
-      $$('[data-i]').forEach(b => b.onclick = () => Ses.cal(HARFLER[b.dataset.i].ses)); cocukAnlat(m)
-      $('#son').onclick = () => sinav(d, karistir(HARFLER.filter(bag)).slice(0, 8).map(h => ({ soru: 'Bu hangi harf?', gor: `<div class="ar buy">${sek(h)[1 + (Math.random() * 3 | 0)]}</div>`, sonra: h.ses, secenek: harfSec(h, HARFLER) })), basla)
+      $$('[data-i]').forEach(b => b.onclick = () => Ses.cal(HARFLER[b.dataset.i].ses)); otoAnlat(m)
+      $('#son').onclick = () => dersSinavi(d, karistir(HARFLER.filter(bag)).slice(0, 8).map(sekilSoru), basla)
     },
     hareke(d, kap, basla) {
       const l = VERI.hareke[d.id]
       kap.innerHTML = `<div class="ar buy">${d.isaret}</div>${anlatKutu(d.tarif)}<p class="not">Karta dokun, kelimeyi dinle. Kırmızı hece, harfin bu harekeyle okunuşudur.</p><div class="kart">${l.map((x, i) => `<button class="sec" data-i="${i}"><span><span class="ar vur" style="font-size:2.9rem">${x[0]}</span><br><span class="ar" style="font-size:1.9rem">${boyaBas(x)}</span></span></button>`).join('')}</div><div class="sirali"><button class="dgm" id="son">Şimdi sen bul</button></div>`
-      $$('[data-i]').forEach(b => b.onclick = () => calIsaretle(b, Ses.kelime(l[b.dataset.i][2]))); cocukAnlat(d.tarif)
-      $('#son').onclick = () => sinav(d, d.id === 'ustun' ? kelimeSinav(l.map(x => [x[1], x[2]])) : harekeSinav(d.id === 'esre' ? ['ustun', 'esre'] : ['ustun', 'esre', 'otre']), basla)
+      $$('[data-i]').forEach(b => b.onclick = () => calIsaretle(b, Ses.kelime(l[b.dataset.i][2]))); otoAnlat(d.tarif)
+      $('#son').onclick = () => dersSinavi(d, d.id === 'ustun' ? kelimeSinav(l.map(x => [x[1], x[2]])) : harekeSinav(d.id === 'esre' ? ['ustun', 'esre'] : ['ustun', 'esre', 'otre']), basla)
     },
-    hsinav(d, kap, basla) { sinav(d, harekeSinav(['ustun', 'esre', 'otre']), basla) },
+    hsinav(d, kap, basla) { dersSinavi(d, harekeSinav(['ustun', 'esre', 'otre']), basla) },
     kelime(d, kap, basla) {
       const l = VERI.kelimeler[d.liste]
       kap.innerHTML = (d.isaret ? `<div class="ar buy">${d.isaret}</div>` : '') + anlatKutu(d.tarif) + `<div class="kart">${l.map((w, i) => `<button class="sec" data-i="${i}"><span class="ar">${boya(w[0], d.liste)}</span></button>`).join('')}</div><div class="sirali"><button class="dgm" id="son">Şimdi sen bul</button></div>`
-      $$('[data-i]').forEach(b => b.onclick = () => calIsaretle(b, Ses.kelime(l[b.dataset.i][1]))); cocukAnlat(d.tarif)
-      $('#son').onclick = () => sinav(d, kelimeSinav(l), basla)
+      $$('[data-i]').forEach(b => b.onclick = () => calIsaretle(b, Ses.kelime(l[b.dataset.i][1]))); otoAnlat(d.tarif)
+      $('#son').onclick = () => dersSinavi(d, kelimeSinav(l), basla)
     },
   }
 
@@ -258,7 +353,7 @@
       const e = kisi().bitti['s' + id]; $('#ezber').textContent = e ? 'Ezberlendi, işareti kaldır' : 'Bu sureyi ezberledim'
     }
     $$('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a; if (a === 'tekrar') A.tekrar = { 1: 3, 3: 5, 5: 10 }[A.tekrar] || 1; else if (a === 'hiz') { A.hiz = A.hiz < 1 ? 1 : .8; Ses.el.playbackRate = A.hiz } else A[a] = !A[a]; kaydet(); ayarla() })
-    $('#ezber').onclick = () => { const k = kisi().bitti; if (k['s' + id]) delete k['s' + id]; else { k['s' + id] = 3; bildir('Maşallah! Allah kabul etsin.'); Ses.tin(true) } kaydet(); ayarla() }
+    $('#ezber').onclick = () => { const k = kisi().bitti; const H = kisi().hafiza; if (k['s' + id]) { delete k['s' + id]; delete H['s:' + id] } else { k['s' + id] = 3; Hafiza.isle(H, 's:' + id, true); bildir('Maşallah! Unutmaman için arada ezberden okumanı isteyeceğim.'); Ses.tin(true) } kaydet(); ayarla() }
     ayarla(); durum(ad())
     if (odak) { const [a, j] = odak.split('.'); i = ay.findIndex(x => x.k.split(':')[1] === a && !x.bes); if (i < 0) i = 0; else { sec(true); const w = $(`.ayet[data-i="${i}"] [data-j="${j}"]`); if (w) w.classList.add('odak') } durum(ad()) }
     return dur
@@ -276,7 +371,7 @@
     app.innerHTML = ust(K.ad, '#/tecvid') + `<main class="kap">${anlatKutu(K.tarif)}<h2>Ayetlerde dinle</h2>${l.map((o, i) => `<div class="ayet"><div class="ar renkli" lang="ar">${o.a.w.map((w, j) => kelHtml(w, j === o.j ? ' odak' : '')).join(' ')}</div><div class="sirali" style="margin-top:4px"><button class="dgm ikinci" data-i="${i}">${ik('ses')}Dinle</button><a class="not" href="#/sure/${o.s.id}/${o.a.k.split(':')[1]}.${o.j}">${o.s.ad}, ${o.a.k.split(':')[1]}. ayet</a></div></div>`).join('')}
       <div class="sirali"><button class="dgm" id="ogr">Öğrendim</button></div></main>`
     $$('[data-i]').forEach(b => b.onclick = async () => { const a = b.closest('.ayet'); $$('.ayet').forEach(x => x.classList.toggle('cal', x === a)); await Ses.cal(Ses.ayet(l[b.dataset.i].a.k)); a.classList.remove('cal') })
-    $('#ogr').onclick = () => { bitir('t' + t, 3); Ses.tin(true); git('/tecvid') }; cocukAnlat(K.tarif)
+    $('#ogr').onclick = () => { bitir('t' + t, 3); Ses.tin(true); git('/tecvid') }; otoAnlat(K.tarif)
   }
 
   // ---------- yönlendirme ----------
@@ -286,7 +381,7 @@
     const [a, b, c] = location.hash.replace(/^#\/?/, '').split('/'); scrollTo(0, 0)
     if (!kisi() || a === 'kisiler') return kisiler()
     if (a === 'sure') temizle = sure(b, c)
-    else ({ '': ana, ayar, ders: () => ders(b), sureler, harfler, tecvid: () => b ? tecvidDers(b) : tecvid() }[a] || ana)()
+    else ({ '': ana, ayar, ders: () => ders(b), tekrar, sureler, harfler, tecvid: () => b ? tecvidDers(b) : tecvid() }[a] || ana)()
   }
   addEventListener('hashchange', ciz)
   document.addEventListener('visibilitychange', () => { if (document.hidden && Ses.kayit.suruyor()) Ses.kayit.bitir() })

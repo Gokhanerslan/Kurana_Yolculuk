@@ -5,13 +5,14 @@ Sıfırdan, dinleyerek Kur'an öğrenme uygulaması. Reklam, üyelik ve takip yo
 - **Dersler:** 28 harf, benzeyen sesler, harflerin kelimedeki şekilleri, harekeler, cezm, şedde, tenvin, uzatma, okuma
 - **Sureler:** Fâtiha, Duhâ–Nâs arası ve Âyetel Kürsî. Tekrar, yavaşlatma, "Ben de okuyayım" arası, tecvid renkleri, meal
 - **Tecvid:** 20 konu, her biri ayet içinde sesli örnekle
-- Aynı telefonda birden çok kişi; büyük yazı ve çocuk modu
+- **Günün tekrarı:** öğrenilen her harf, kelime ve sure 1, 3, 7, 14, 30, 60, 120 gün aralıklarla yeniden sorulur; bilinemeyen, bilinene kadar sorulur
+- Aynı telefonda birden çok kişi; büyük yazı ve sesli anlatım seçenekleri
 
 Uygulama hoca yerine geçmez. Özellikle ض ع ح ق gibi harfleri bir hocaya dinletmek gerekir.
 
 ## Çalıştırma
 
-`www/index.html` tarayıcıda açılır; kurulum gerekmez.
+`www` klasörü herhangi bir web sunucusuyla açılır (ör. `python3 -m http.server -d www`). Dosyayı doğrudan açmayın: tarayıcı ilerlemeyi kaybedebilir.
 
 ```sh
 npm install --ignore-scripts
