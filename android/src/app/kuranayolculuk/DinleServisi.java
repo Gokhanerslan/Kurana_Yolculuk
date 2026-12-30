@@ -15,6 +15,7 @@ import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.MediaPlayer;
+import android.media.PlaybackParams;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
@@ -43,6 +44,8 @@ public class DinleServisi extends Service {
     private String id, ad;
     private boolean duruyor, odakBekliyor, hazir, kayitli;
     private long gecen, sonBaslama;   // duraklatılan süre sayılmaz
+    private int bosluk;               // her ayetten sonra beklenecek saniye; -1: ayetin kendisi kadar (dinleyen de okusun diye)
+    private float hiz = 1f;
 
     private final AudioManager.OnAudioFocusChangeListener odak = new AudioManager.OnAudioFocusChangeListener() {
         @Override public void onAudioFocusChange(int d) {
@@ -71,13 +74,13 @@ public class DinleServisi extends Service {
         el.removeCallbacks(sonraki);
         id = i.getStringExtra("id"); ad = i.getStringExtra("ad"); dosyalar = i.getStringArrayExtra("dosyalar");
         t = new Tekrarci(dosyalar.length, i.getIntExtra("tekrar", 0), i.getIntExtra("dakika", 0) * 60000L);
+        bosluk = i.getIntExtra("bosluk", 0); hiz = i.getFloatExtra("hiz", 1f);
         gecen = 0; duruyor = false; odakBekliyor = false; hazir = false;
         if (oturum == null) kur();
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, bildirim(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         else startForeground(1, bildirim());
         ses.requestAudioFocus(odak, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
         sonBaslama = SystemClock.elapsedRealtime();
-        if (!kilit.isHeld()) kilit.acquire(4 * 3600000L);
         dosyaCal();
     }
 
@@ -108,19 +111,33 @@ public class DinleServisi extends Service {
     private void dosyaCal() {
         if (duruyor || t == null) return;
         try {
-            hazir = false; cal.reset();
+            hazir = false; uyanikKal(); cal.reset();
             AssetFileDescriptor a = getAssets().openFd("audio/" + dosyalar[t.sira] + ".mp3");
             try { cal.setDataSource(a.getFileDescriptor(), a.getStartOffset(), a.getLength()); } finally { a.close(); }
-            cal.prepare(); hazir = true; cal.start();
+            cal.prepare(); hazir = true; baslat();
             if (t.tekrarBasi()) yenile(); else yazDurum();
         } catch (Exception e) { android.util.Log.w("KuranaYolculuk", "calinamadi", e); bitir(false); }
+    }
+
+    /** Her dosyada yenilenir; böylece saatlerce sürse de işlemci uyumaz, bir şey ters giderse de sonsuza dek açık kalmaz. */
+    private void uyanikKal() { kilit.acquire(30 * 60000L); }
+
+    private void baslat() {
+        cal.start();
+        if (hiz != 1f) try { cal.setPlaybackParams(new PlaybackParams().setSpeed(hiz)); }
+        catch (RuntimeException e) { android.util.Log.w("KuranaYolculuk", "hiz desteklenmiyor", e); } // normal hızla sürer
+    }
+
+    private long bekleme() {
+        long ara = t.tekrarBasi() ? 900 : 150;
+        return bosluk < 0 ? Math.max(ara, (long) (cal.getDuration() / hiz) + 800) : ara + bosluk * 1000L;
     }
 
     private void dosyaBitti() {
         hazir = false;
         if (t == null) return;
         if (!t.ilerle(gecenSure())) { bitir(true); return; }
-        if (!duruyor) el.postDelayed(sonraki, t.tekrarBasi() ? 900 : 150);
+        if (!duruyor) el.postDelayed(sonraki, bekleme());
     }
 
     private void duraklat() {
@@ -136,8 +153,7 @@ public class DinleServisi extends Service {
         if (!duruyor || t == null) return;
         duruyor = false; odakBekliyor = false; sonBaslama = SystemClock.elapsedRealtime();
         ses.requestAudioFocus(odak, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
-        if (!kilit.isHeld()) kilit.acquire(4 * 3600000L);
-        if (hazir) { cal.start(); yenile(); } else dosyaCal();
+        if (hazir) { uyanikKal(); baslat(); yenile(); } else dosyaCal();
     }
 
     private void bitir(boolean tamam) {
@@ -150,7 +166,7 @@ public class DinleServisi extends Service {
     private void yazDurum() {
         try {
             durum = new JSONObject().put("id", id).put("ad", ad).put("biten", t.biten).put("hedef", t.hedef).put("sureMs", t.sureMs)
-                .put("gecenMs", gecenSure()).put("duruyor", duruyor).toString();
+                .put("gecenMs", gecenSure()).put("duruyor", duruyor).put("dosya", dosyalar[t.sira]).toString();
         } catch (JSONException e) { durum = ""; }
     }
 

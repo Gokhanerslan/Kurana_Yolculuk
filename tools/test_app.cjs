@@ -3,7 +3,7 @@ const { chromium } = require('playwright'), path = require('path'), fs = require
 const KOK = path.join(__dirname, '..'), U = 'http://localhost:8124/index.html' // file:// localStorage'ı yenilemede kaybolabildiği için küçük bir sunucu
 const TUR = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/json' }
 const sunucu = require('http').createServer((q, r) => fs.readFile(path.join(KOK, 'www', path.normalize(decodeURIComponent(q.url.split('?')[0]))), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TUR[path.extname(q.url)] || 'application/octet-stream' }); r.end(d) })).listen(8124, 'localhost')
-global.window = {}; require('../www/js/data.js'); require('../www/js/icerik.js'); require('../www/js/hafiza.js'); require('../www/js/dualar.js'); require('../www/js/namaz.js'); const { VERI, HARFLER, TECVID, UNITELER, DUALAR, Namaz } = window
+global.window = {}; require('../www/js/data.js'); require('../www/js/icerik.js'); require('../www/js/hafiza.js'); require('../www/js/dualar.js'); require('../www/js/namaz.js'); require('../www/js/okunus.js'); require('../www/js/sure-sn.js'); const { VERI, HARFLER, TECVID, UNITELER, DUALAR, Namaz } = window
 const D = { aktif: 'a', kisiler: [{ id: 'a', ad: 'Deneme', renk: '#0d7c77', bitti: {} }], sure: { tekrar: 1, hiz: 1, ara: false, renk: true, meal: false } }
 ;(async () => {
   const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] })
@@ -55,8 +55,10 @@ const D = { aktif: 'a', kisiler: [{ id: 'a', ad: 'Deneme', renk: '#0d7c77', bitt
   }))
   isler.push(dene('bütün tecvid konularında örnek var', async (p, git) => { for (const t in TECVID) { await git('#/tecvid/' + t); await p.waitForTimeout(30); assert((await p.$$('.odak')).length >= 1, t) } }))
   for (const w of [320, 390, 768]) isler.push(dene(`taşma yok, ${w}px, büyük yazı`, async (p, git) => {
-    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('kurana-yolculuk-1')); d.kisiler[0].buyuk = true; d.kisiler[0].hafiza = { 'k:112:1:4': [1, 0], 'h:ب': [4, 9e6], 'h:ت': [2, 9e6] }; localStorage.setItem('kurana-yolculuk-1', JSON.stringify(d)) }); await p.reload()
-    for (const h of ['#/', '#/tekrar', '#/kisiler', '#/ayar', '#/sureler', '#/sure/98', '#/sure/kursi', '#/harfler', '#/tecvid', '#/tecvid/idgamg', '#/ders/h3', '#/ders/sekil', '#/ders/esre', '#/ders/benzer', '#/ders/h6', '#/namaz', '#/kil/ogle/0', '#/kil/yatsi/3', '#/dualar', '#/namazsureleri', '#/ezber/105', '#/sina/109']) { await git(h); await p.waitForTimeout(40); const g = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)); assert(g <= w, h + ' ' + g) }
+    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('kurana-yolculuk-1')); d.kisiler[0].boy = 3; d.sure.meal = true; d.kisiler[0].hafiza = { 'k:112:1:4': [1, 0], 'h:ب': [4, 9e6], 'h:ت': [2, 9e6] }; localStorage.setItem('kurana-yolculuk-1', JSON.stringify(d)) }); await p.reload()
+    for (const h of ['#/', '#/tekrar', '#/kisiler', '#/ayar', '#/sureler', '#/sure/98', '#/sure/kursi', '#/harfler', '#/tecvid', '#/tecvid/idgamg', '#/ders/h3', '#/ders/sekil', '#/ders/esre', '#/ders/benzer', '#/ders/h6', '#/namaz', '#/kil/ogle/0', '#/kil/yatsi/3', '#/dualar', '#/namazsureleri', '#/ezber/105', '#/sina/109']) { await git(h); await p.waitForTimeout(40); const g = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)); assert(g <= w, h + ' ' + g)
+      // Hiçbir yazı ekrandan ya da kendi düğmesinden taşmaz; sabit bölümler ekranın yarısını geçmez
+      const t = await p.evaluate(() => { const o = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while (n = w.nextNode()) { if (!n.data.trim() || !n.parentElement.checkVisibility()) continue; const r = document.createRange(); r.selectNodeContents(n); const k = n.parentElement.closest('button, a, td')?.getBoundingClientRect(); for (const q of r.getClientRects()) if (q.right > innerWidth + 1 || q.left < -1 || (k && (q.right > k.right + 2 || q.left < k.left - 2))) o.push(n.data.trim().slice(0, 30)) } const y = document.querySelector('.oynat, .alt'); if (y && y.offsetHeight > innerHeight / 2) o.push('alt bölüm ' + y.offsetHeight); return o }); assert.deepEqual(t, [], h) }
   }, w))
   const oku = p => p.evaluate(() => JSON.parse(localStorage.getItem('kurana-yolculuk-1')))
   const G = window.Hafiza.gun(), kisi = o => ({ ...D, kisiler: [{ ...D.kisiler[0], hafiza: {}, ...o }] })
@@ -91,11 +93,11 @@ const D = { aktif: 'a', kisiler: [{ id: 'a', ad: 'Deneme', renk: '#0d7c77', bitt
   const eski = (id, ad, o) => ({ id, ad, renk: '#0d7c77', buyuk: false, cocuk: false, bitti: {}, ...o })
   isler.push(dene('1.1 sürümünden geçiş: ilerleme korunur, adlar genelleşir', async (p, git) => {
     await git('#/kisiler'); assert.deepEqual(await p.$$eval('[data-k] .bas', x => x.map(y => y.textContent)), ['Öğrenci 1', 'Zeynep']); await p.click('[data-k=a]'); assert.match(await p.textContent('.ust'), /Bugün 11 soru/)
-    const k = (await oku(p)).kisiler; assert.deepEqual(k[0].bitti, { h0: 3, cezm: 2, s112: 3 }); assert.equal(k[1].anlat, true)
+    const k = (await oku(p)).kisiler; assert.deepEqual(k[0].bitti, { h0: 3, cezm: 2, s112: 3 }); assert.equal(k[1].anlat, true); assert.deepEqual(k.map(x => x.boy), [1, 1]); assert.equal(k[0].buyuk, undefined)
   }, 390, { ...D, kisiler: [eski('a', 'Ben', { bitti: { h0: 3, cezm: 2, s112: 3 } }), eski('b', 'Annem', { buyuk: true }), eski('c', 'Zeynep', { cocuk: true })] }))
   isler.push(dene('ilk açılış: hazır kişi yok, adsız başlanır; ad güvenle gösterilir', async (p, git) => {
     assert.match(await p.textContent('main'), /Hoş geldin/); assert.equal(await p.$('[data-k]'), null); await p.check('#ybuyuk'); await p.click('#yeni button'); await p.waitForSelector('.kisi'); assert.match(await p.textContent('.kisi'), /Öğrenci 1/)
-    assert(await p.evaluate(() => document.body.classList.contains('buyuk'))); await git('#/kisiler'); await p.fill('#yad', '<b>x'); await p.click('#yeni button'); await p.waitForFunction(() => /<b>x/.test(document.querySelector('.kisi')?.textContent)); assert.equal((await oku(p)).kisiler.length, 2)
+    assert.equal(await p.evaluate(() => document.body.dataset.boy), '2'); await git('#/kisiler'); await p.fill('#yad', '<b>x'); await p.click('#yeni button'); await p.waitForFunction(() => /<b>x/.test(document.querySelector('.kisi')?.textContent)); assert.equal((await oku(p)).kisiler.length, 2)
   }, 390, null))
   isler.push(dene('Android deposu: eski kayıt taşınır, sonra asıl kaynak odur', async p => {
     const ac = async depo => { const q = await p.context().newPage(); await q.addInitScript(d => { window.DEPO = d; window.Android = { oku: () => DEPO, yaz: m => { DEPO = m }, konus() { }, sus() { } } }, depo); await q.goto(U); return q }
@@ -147,21 +149,44 @@ const D = { aktif: 'a', kisiler: [{ id: 'a', ad: 'Deneme', renk: '#0d7c77', bitt
   isler.push(dene('namaz sureleri mushaf sırasında', async (p, git) => { await git('#/namazsureleri'); assert.deepEqual(await p.$$eval('a[href^="#/ezber/"]', x => x.map(y => +y.hash.split('/')[2])), [1, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114]) }))
   const kevser = ['001001', '108001', '108002', '108003'].map(x => `sure/${x}.mp3`), kat = (n, l) => Array(n).fill(l).flat()
   isler.push(dene('arkada 10 tekrar: her biri besmeleyle, sonra kendini sınama', async (p, git) => {
-    await p.clock.install(); await git('#/ezber/108'); await p.click('[data-t="0"]'); await p.clock.runFor(2000); assert.match(await p.textContent('#arkakutu'), /2\. tekrar \/ 10/)
-    await git('#/harfler'); await p.clock.runFor(60000); assert.deepEqual(await cal(p), kat(10, kevser)); await git('#/ezber/108'); assert.match(await p.textContent('#arkakutu'), /10 tekrar bitti/)
-    await p.click('#arkakutu a'); await p.click('#kontrol'); await p.click('#hayir'); assert.match(await p.textContent('.son'), /Az kaldı/); assert.deepEqual((await oku(p)).kisiler[0].hafiza, {}); await p.click('.son a'); await p.click('.sirali a[href="#/sina/108"]'); await p.click('#kontrol'); await p.click('#evet'); await p.waitForSelector('.son'); const k = (await oku(p)).kisiler[0]; assert.equal(k.bitti.s108, 3); assert(k.hafiza['s:108'])
+    await p.clock.install(); await git('#/ezber/108'); await p.click('#basla'); await p.clock.runFor(2000); assert.match(await p.textContent('#panel'), /2\. tekrar \/ 10/)
+    await git('#/harfler'); await p.clock.runFor(60000); assert.deepEqual(await cal(p), kat(10, kevser)); await git('#/ezber/108'); assert.match(await p.textContent('#panel'), /10 tekrar bitti/)
+    await p.click('#panel a'); await p.click('#kontrol'); await p.click('#hayir'); assert.match(await p.textContent('.son'), /Az kaldı/); assert.deepEqual((await oku(p)).kisiler[0].hafiza, {}); await p.click('.son a'); await p.click('.ayar a[href="#/sina/108"]'); await p.click('#kontrol'); await p.click('#evet'); await p.waitForSelector('.son'); const k = (await oku(p)).kisiler[0]; assert.equal(k.bitti.s108, 3); assert(k.hafiza['s:108'])
   }, 390, kisi({})))
   isler.push(dene('arkada yarım saat: süre dolunca sure tamamlanır; Fâtiha’da besmele bir kere', async (p, git) => {
-    await p.clock.install(); await git('#/ezber/1'); await p.evaluate(() => { SES_MS = 7000 }); await p.click('[data-t="2"]'); await p.clock.runFor(29.5 * 6e4); assert.match(await p.textContent('#arkakutu'), /29 \/ 30 dakika/); await p.clock.runFor(6e4); const c = await cal(p); assert.equal(c.length % 7, 0); assert.deepEqual(c.slice(0, 8), ['001001', '001002', '001003', '001004', '001005', '001006', '001007', '001001'].map(x => `sure/${x}.mp3`)); assert.match(await p.textContent('#arkakutu'), /tekrar bitti/)
+    await p.clock.install(); await git('#/ezber/1'); await p.evaluate(() => { SES_MS = 7000 }); await p.click('[data-tur=sure]'); assert.match(await p.textContent('.adimla b'), /30 dk/); await p.click('#basla'); await p.clock.runFor(29.5 * 6e4); assert.match(await p.textContent('#panel'), /29 \/ 30 dakika/); await p.clock.runFor(6e4); const c = await cal(p); assert.equal(c.length % 7, 0); assert.deepEqual(c.slice(0, 8), ['001001', '001002', '001003', '001004', '001005', '001006', '001007', '001001'].map(x => `sure/${x}.mp3`)); assert.match(await p.textContent('#panel'), /tekrar bitti/)
   }))
   isler.push(dene('arkadaki ses, derste ses çalınca susar ve kaldığı yerden sürer', async (p, git) => {
-    await p.clock.install(); await git('#/ezber/108'); await p.click('[data-t="1"]'); await p.clock.runFor(2500); await git('#/harfler'); await p.click('[data-i="2"]'); await p.clock.runFor(20000); const c = await cal(p); assert.equal(c.at(-1), HARFLER[2].ses + '.mp3')
-    await git('#/ezber/108'); assert.match(await p.textContent('#arkakutu'), /duraklatıldı/); await p.click('[data-arka=devam]'); await p.clock.runFor(3000); assert((await cal(p)).length > c.length); await p.click('[data-arka=dur]'); await p.clock.runFor(1500); assert.equal(await p.$$eval('[data-t]', x => x.length), 3)
+    await p.clock.install(); await git('#/ezber/108'); await p.click('[data-adim=tekrar][data-y="1"]'); await p.click('#basla'); await p.clock.runFor(2500); await git('#/harfler'); await p.click('[data-i="2"]'); await p.clock.runFor(20000); const c = await cal(p); assert.equal(c.at(-1), HARFLER[2].ses + '.mp3')
+    await git('#/ezber/108'); assert.match(await p.textContent('#panel'), /duraklatıldı/); await p.click('[data-arka=devam]'); await p.clock.runFor(3000); assert((await cal(p)).length > c.length); await p.click('[data-arka=dur]'); await p.clock.runFor(1500); assert.match(await p.textContent('.adimla b'), /15 kere/)
   }))
   isler.push(dene('Android: arkada çalma telefonun hizmetine verilir', async p => {
     const q = await p.context().newPage(); await q.addInitScript(d => { window.K = []; window.Android = { oku: () => d, yaz() { }, konus() { }, sus() { }, arkaBasla: m => { K.push(JSON.parse(m)); Android.D = JSON.stringify({ id: '112', ad: 'İhlâs', biten: 0, hedef: 15, sureMs: 0, gecenMs: 0, duruyor: false }) }, arkaKomut: k => K.push(k), arkaDurum: () => Android.D || '' } }, JSON.stringify(D))
-    await q.goto(U + '#/ezber/112'); await q.click('[data-t="1"]'); await q.waitForSelector('[data-arka=duraklat]'); await q.click('[data-arka=duraklat]')
-    assert.deepEqual(await q.evaluate(() => K), [{ id: '112', ad: 'İhlâs', dosyalar: ['001001', '112001', '112002', '112003', '112004'].map(x => 'sure/' + x), tekrar: 15 }, 'duraklat'])
+    await q.goto(U + '#/ezber/112'); await q.click('[data-adim=tekrar][data-y="1"]'); await q.click('#basla'); await q.waitForSelector('[data-arka=duraklat]'); await q.click('[data-arka=duraklat]')
+    assert.deepEqual(await q.evaluate(() => K), [{ id: '112', ad: 'İhlâs', dosyalar: ['001001', '112001', '112002', '112003', '112004'].map(x => 'sure/' + x), tekrar: 15, bosluk: 0, hiz: 1 }, 'duraklat'])
   }))
+  // ---------- 1.4 ----------
+  isler.push(dene('ezber ayarları: aralık, ayet tekrarı, ara, hız, besmele; saklanır', async (p, git) => {
+    await p.clock.install(); await git('#/ezber/105'); await p.click('#ince'); const bas = async (ad, y, n = 1) => { for (let i = 0; i < n; i++) await p.click(`#tabaka [data-adim=${ad}][data-y="${y}"]`) }
+    await bas('ilk', 1); await bas('son', -1, 2); await bas('her', 1); await bas('bosluk', -1).catch(() => 0); await bas('bosluk', 1, 5); await bas('hiz', -1); await p.click('[data-tik=besmele]')
+    assert(await p.isDisabled('#tabaka [data-adim=bosluk][data-y="1"]')); await p.click('#kapat'); assert.match(await p.textContent('#ince'), /2-3\. ayetler, her ayet 2 kere, ayet kadar ara, yavaş, besmelesiz/); assert.deepEqual(await p.$$eval('.disarda', x => x.map(y => +y.dataset.i)), [0, 1, 4, 5])
+    for (let i = 0; i < 5; i++) await p.click('[data-adim=tekrar][data-y="-1"]'); assert.match(await p.textContent('.adimla b'), /1 kere/); await p.reload(); assert.match(await p.textContent('#ince'), /2-3\. ayetler, her ayet 2 kere/)
+    await p.click('#basla'); await p.clock.runFor(1500); assert.equal(await p.$eval('.ayet.cal', x => x.dataset.i), '2'); await p.clock.runFor(120000)
+    assert.deepEqual(await cal(p), ['105002', '105002', '105003', '105003'].map(x => `sure/${x}.mp3`)); assert.match(await p.textContent('#panel'), /1 tekrar bitti/); await p.click('#yine')
+    await p.click('#ince'); await p.click('#sifirla'); assert.match(await p.textContent('#ince'), /Bütün sure, yaklaşık/); assert.deepEqual((await oku(p)).ezber.aralik, {})
+  }))
+  isler.push(dene('ayet kadar ara: okunan ayet kadar bekler', async (p, git) => {
+    await p.clock.install(); await git('#/ezber/108'); const sn = window.SURE_SN; await p.click('#basla'); await p.clock.runFor(300); const n = (await cal(p)).length; assert(n >= 1 && n <= 3) ; await p.clock.runFor(sn['001001'] * 1000 + 500); assert.equal((await cal(p))[1], 'sure/108001.mp3')
+  }, 390, { ...D, ezber: { tur: 'tekrar', tekrar: 3, dakika: 30, her: 1, bosluk: -1, hiz: 1, besmele: true, aralik: {} } }))
+  isler.push(dene('Türkçe okunuş her surede görünür, kapatılabilir; meal açılır; yazı boyu değişir', async (p, git) => {
+    for (const s of VERI.sureler) { await git('#/sure/' + s.id); const o = await p.$$eval('.oku', x => x.filter(y => y.checkVisibility()).map(y => y.textContent)); assert.equal(o.length, s.ay.length + (s.id === '1' || s.id === 'kursi' ? 0 : 1), s.ad); assert(o.every(x => x.length > 3)) }
+    await git('#/ezber/112'); assert.match(await p.textContent('#ayetler'), /Kul hüvallâhü ehad/); await p.click('#gor'); await p.click('[data-tik=okunus]'); await p.click('[data-tik=meal]'); await p.click('[data-adim=boy][data-y="1"]'); await p.click('#kapat')
+    assert.equal(await p.isVisible('.oku'), false); assert.equal(await p.isVisible('.meal'), true); assert.equal(await p.evaluate(() => document.body.dataset.boy), '2'); const d = await oku(p); assert.equal(d.sure.okunus, false); assert.equal(d.kisiler[0].boy, 2)
+    await git('#/sure/112'); assert.equal(await p.isVisible('.oku'), false); await p.click('.ayet[data-i="1"] .k'); assert.match(await p.textContent('#dev'), /kul/)
+  }))
+  for (const [w, h] of [[360, 640], [390, 800]]) for (const boy of [1, 3]) isler.push(dene(`asıl düğme kaydırmadan görünür, ${w}x${h}, boy ${boy}`, async (p, git) => {
+    await p.setViewportSize({ width: w, height: h })
+    for (const [y, d] of [['#/ezber/98', '#basla'], ['#/ezber/98', '#ince'], ['#/sure/98', '#cd'], ['#/ders/h3', '#son'], ['#/ders/kisa', '#son'], ['#/ders/karisik', '.sec:last-child'], ['#/kil/ogle/0', '#cd'], ['#/tekrar', '#kontrol'], ['#/', '.ikili .dgm:last-child']]) { await git(y); await p.waitForSelector(d); const [a, b, u] = await p.$eval(d, x => { const r = x.getBoundingClientRect(); const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return [r.top, r.bottom, x === e || x.contains(e)] }); assert(a >= 0 && b <= h && u, `${y} ${d} ${a}-${b} ${u}`) }
+  }, w, kisi({ boy, hafiza: { 'k:112:1:4': [1, 0] } })))
   await Promise.all(isler); await b.close(); sunucu.close(); console.log(hata ? hata + ' hata' : 'hepsi geçti'); process.exit(hata ? 1 : 0)
 })()

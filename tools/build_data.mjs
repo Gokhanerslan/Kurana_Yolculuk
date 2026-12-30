@@ -62,7 +62,10 @@ function tajweed(words) {
 // --- sureler ---
 const NAMES = { 1: 'Fâtiha', 93: 'Duhâ', 94: 'İnşirâh', 95: 'Tîn', 96: 'Alak', 97: 'Kadir', 98: 'Beyyine', 99: 'Zilzâl', 100: 'Âdiyât', 101: 'Kâria', 102: 'Tekâsür', 103: 'Asr', 104: 'Hümeze', 105: 'Fîl', 106: 'Kureyş', 107: 'Mâûn', 108: 'Kevser', 109: 'Kâfirûn', 110: 'Nasr', 111: 'Tebbet', 112: 'İhlâs', 113: 'Felak', 114: 'Nâs' }
 const ORDER = [1, 108, 112, 103, 110, 114, 113, 105, 106, 107, 109, 111, 97, 94, 104, 95, 102, 101, 99, 93, 100, 96, 98]
-const verse = (s, a) => ({ k: `${s}:${a}`, w: tajweed(ayahs.get(`${s}:${a}`)), m: tr[s - 1].verses[a - 1].translation })
+// Durulabilen yerler (ۖ ۗ ۘ ۚ): okunuş yazısında virgülle gösterilir
+const DURAK = new Map(hafs.marks.filter(([, t]) => '\u06D6\u06D7\u06D8\u06DA'.includes(hafs.mark_types[t].sign) && hafs.mark_types[t].side === 'after'))
+const durak = (s, a) => { const b = hafs.ayah_starts[hafs.surahs[s - 1].first_ayah + a - 1]; return ayahs.get(`${s}:${a}`).map((_, i) => i).filter(i => DURAK.has(b + i)) }
+const verse = (s, a) => { const d = durak(s, a); return { k: `${s}:${a}`, w: tajweed(ayahs.get(`${s}:${a}`)), m: tr[s - 1].verses[a - 1].translation, ...(d.length ? { d } : {}) } }
 const sureler = ORDER.map(n => ({ id: String(n), ad: NAMES[n], ar: hafs.surahs[n - 1].name_ar, ay: Array.from({ length: hafs.surahs[n - 1].ayah_count }, (_, i) => verse(n, i + 1)) }))
 sureler.splice(12, 0, { id: 'kursi', ad: 'Âyetel Kürsî', ar: '', ay: [verse(2, 255)] })
 

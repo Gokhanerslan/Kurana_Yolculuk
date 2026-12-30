@@ -5,7 +5,7 @@ Sıfırdan, dinleyerek Kur'an öğrenme uygulaması. Reklam, üyelik ve takip yo
 - **Dersler:** 29 harf (lamelif dahil), benzeyen sesler, harflerin kelimedeki şekilleri, harekeler, cezm, şedde, tenvin, uzatma, okuma
 - **Sureler:** Fâtiha, Duhâ–Nâs arası ve Âyetel Kürsî. Tekrar, yavaşlatma, "Ben de okuyayım" arası, tecvid renkleri, meal
 - **Namaz:** beş vakit ve vitir, adım adım çizimli anlatım (erkek ve kadın); namaz duaları okunuşu ve anlamıyla
-- **Namaz sureleri:** mushaf sırasıyla; ezber için arkada 10 tekrar, 15 tekrar ya da yarım saat, her tekrar besmeleyle, ekran kapalıyken de
+- **Namaz sureleri:** mushaf sırasıyla; ezber için ekran kapalıyken de arkada çalar; tekrar sayısı ya da süre, ayet aralığı, her ayetin tekrarı, ayet arası boşluk, hız ve besmele ayarlanır
 - **Tecvid:** 20 konu, her biri ayet içinde sesli örnekle
 - **Günün tekrarı:** öğrenilen her harf, kelime ve sure 1, 3, 7, 14, 30, 60, 120 gün aralıklarla yeniden sorulur; bilinemeyen, bilinene kadar sorulur
 - Aynı telefonda birden çok kişi; büyük yazı ve sesli anlatım seçenekleri
@@ -21,6 +21,7 @@ npm install --ignore-scripts
 npm run data    # metin, tecvid ve örnek kelimeler (www/js/data.js)
 npm run audio   # sure ve kelime sesleri (ffmpeg gerekir; depoya konmaz)
 npm test        # Playwright gerekir
+node tools/test_okunus.cjs  # Türkçe okunuş, Quran.com kelime okunuşlarıyla karşılaştırılır
 bash tools/test_java.sh  # arkada çalmanın tekrar sayımı
 bash tools/test_android.sh  # arkada çalma hizmeti, Android 6, 9 ve 14 benzetiminde (önce npm run apk)
 npm run apk     # build/KuranaYolculuk.apk

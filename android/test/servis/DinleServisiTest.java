@@ -67,6 +67,14 @@ public class DinleServisiTest {
         l.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN); assertFalse(durum().getBoolean("duruyor"));
         l.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT); komut("duraklat"); l.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN); assertTrue("elle duraklatılan kendiliğinden başlamaz", durum().getBoolean("duruyor"));
     }
+    @Test public void araVeHizUygulanir() throws Exception {
+        gonder(new Intent(app, DinleServisi.class).setAction("basla").putExtra("id", "108").putExtra("ad", "Kevser").putExtra("dosyalar", KEVSER).putExtra("tekrar", 1).putExtra("bosluk", 7));
+        assertEquals("sure/001001", durum().getString("dosya")); gec(5000 + 6000); assertEquals("ara dolmadan geçmez", 1, hazirlanan); gec(1500); assertEquals(2, hazirlanan); assertEquals("sure/108001", durum().getString("dosya"));
+        gec(60000); assertEquals(1, durum().getInt("bitti"));
+        // Ayet kadar ara, yavaş: 5 sn'lik ayetten sonra 5/0,5 + 0,8 saniye beklenir
+        gonder(new Intent(app, DinleServisi.class).setAction("basla").putExtra("id", "108").putExtra("ad", "Kevser").putExtra("dosyalar", KEVSER).putExtra("tekrar", 1).putExtra("bosluk", -1).putExtra("hiz", .5f));
+        int n = hazirlanan; gec(5000 + 10000); assertEquals(n, hazirlanan); gec(6500); assertEquals(n + 1, hazirlanan);
+    }
     @Test public void kulaklikCikincaSusar() throws Exception {
         basla(10, 0); gec(1000); app.sendBroadcast(new Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); gec(100); assertTrue(durum().getBoolean("duruyor"));
     }
@@ -77,9 +85,9 @@ public class DinleServisiTest {
         AnaEkran e = Robolectric.buildActivity(AnaEkran.class).setup().get();
         android.webkit.WebView w = (android.webkit.WebView) ((android.view.ViewGroup) e.findViewById(android.R.id.content)).getChildAt(0);
         Object k = shadowOf(w).getJavascriptInterface("Android"); java.lang.reflect.Method m = k.getClass().getDeclaredMethod("arkaBasla", String.class); m.setAccessible(true);
-        m.invoke(k, "{\"id\":\"108\",\"ad\":\"Kevser\",\"dosyalar\":[\"sure/001001\",\"sure/108001\"],\"dakika\":30}"); gec(100);
+        m.invoke(k, "{\"id\":\"108\",\"ad\":\"Kevser\",\"dosyalar\":[\"sure/001001\",\"sure/108001\"],\"dakika\":30,\"bosluk\":-1,\"hiz\":0.85}"); gec(100);
         Intent n = shadowOf(e).getNextStartedService(); assertEquals(DinleServisi.class.getName(), n.getComponent().getClassName());
-        gonder(n); assertEquals(30 * 60000, durum().getLong("sureMs")); assertEquals(0, durum().getInt("hedef")); assertEquals("Kevser", durum().getString("ad"));
+        gonder(n); assertEquals(30 * 60000, durum().getLong("sureMs")); assertEquals(0, durum().getInt("hedef")); assertEquals("Kevser", durum().getString("ad")); assertEquals(-1, n.getIntExtra("bosluk", 0)); assertEquals(.85f, n.getFloatExtra("hiz", 1), .001);
         // Diyanet bağlantısı tarayıcıda açılır, başka adres açılmaz
         android.webkit.WebViewClient c = shadowOf(w).getWebViewClient(); shadowOf(e).clearNextStartedActivities();
         assertTrue(c.shouldOverrideUrlLoading(w, "https://example.com/")); assertNull(shadowOf(e).getNextStartedActivity());

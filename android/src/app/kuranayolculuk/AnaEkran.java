@@ -106,7 +106,8 @@ public class AnaEkran extends Activity {
                 JSONObject o = new JSONObject(m); JSONArray d = o.getJSONArray("dosyalar"); String[] l = new String[d.length()];
                 for (int i = 0; i < l.length; i++) l[i] = d.getString(i);
                 final Intent n = new Intent(AnaEkran.this, DinleServisi.class).setAction(DinleServisi.BASLA).putExtra("id", o.getString("id")).putExtra("ad", o.getString("ad"))
-                    .putExtra("dosyalar", l).putExtra("tekrar", o.optInt("tekrar")).putExtra("dakika", o.optInt("dakika"));
+                    .putExtra("dosyalar", l).putExtra("tekrar", o.optInt("tekrar")).putExtra("dakika", o.optInt("dakika"))
+                    .putExtra("bosluk", o.optInt("bosluk")).putExtra("hiz", (float) o.optDouble("hiz", 1));
                 DinleServisi.durum = "";
                 runOnUiThread(new Runnable() { @Override public void run() {
                     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -116,6 +117,8 @@ public class AnaEkran extends Activity {
             } catch (org.json.JSONException e) { throw new IllegalArgumentException(e); }
         }
         @JavascriptInterface public void arkaKomut(String is) { if (!DinleServisi.durum.isEmpty() && !DinleServisi.durum.contains("\"bitti\"")) startService(new Intent(AnaEkran.this, DinleServisi.class).setAction(is)); else DinleServisi.durum = ""; }
+        /** Telefonun yazı boyu ayarı; yeni kişinin yazısı buna göre başlar. */
+        @JavascriptInterface public float yaziOlcegi() { return getResources().getConfiguration().fontScale; }
         @JavascriptInterface public String arkaDurum() { return DinleServisi.durum; }
         /** Yalnızca Türkçe anlatım için; Arapça metin buraya gönderilmez. */
         @JavascriptInterface public void konus(final String m) {
