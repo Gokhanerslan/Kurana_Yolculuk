@@ -3,22 +3,23 @@
 window.Arka = (() => {
   const p3 = n => String(n).padStart(3, '0'), A = window.Android && Android.arkaBasla ? Android : null
   // Fâtiha'nın ilk ayeti zaten besmeledir
-  const dosya = a => 'sure/' + a.k.split(':').map(p3).join('')
+  const dosya = a => a.f || 'sure/' + a.k.split(':').map(p3).join('')
   /** Ayar: {tur, tekrar, dakika, ilk, son, her, bosluk, hiz, besmele}. Bir tekrarda çalınacak dosyalar, sırasıyla */
   function dosyalar(s, a = {}) {
     const l = s.ay.slice((a.ilk || 1) - 1, a.son || s.ay.length).flatMap(x => Array(a.her || 1).fill(dosya(x)))
-    return a.besmele === false || l[0] === 'sure/001001' ? l : ['sure/001001', ...l]
+    return a.besmele === false || s.dua || l[0] === 'sure/001001' ? l : ['sure/001001', ...l]
   }
   const ara = (basi, b, sn, hiz) => b < 0 ? Math.max(basi ? 900 : 150, sn / hiz * 1000 + 800) : (basi ? 900 : 150) + b * 1000
+  const sn = d => SURE_SN[d.split('/')[1]] || 5
   /** Bir tekrarın süresi, saniye */
-  const tekrarSn = (s, a) => dosyalar(s, a).reduce((t, d, i) => t + (SURE_SN[d.slice(5)] || 5) / (a.hiz || 1) + ara(!i, a.bosluk || 0, SURE_SN[d.slice(5)] || 5, a.hiz || 1) / 1000, 0)
+  const tekrarSn = (s, a) => dosyalar(s, a).reduce((t, d, i) => t + sn(d) / (a.hiz || 1) + ara(!i, a.bosluk || 0, sn(d), a.hiz || 1) / 1000, 0)
   let w = null // tarayıcı çaları: {id, ad, dosyalar, tekrar, dakika, sira, biten, duruyor, gecen, t0, el}
   const gecen = () => w.gecen + (w.duruyor ? 0 : Date.now() - w.t0)
   function cal() {
     const b = w, calan = b.dosyalar[b.sira]; clearTimeout(b.zil); b.el.onended = () => {
       if (b !== w) return
       if (++b.sira === b.dosyalar.length) { b.sira = 0; b.biten++; if (b.tekrar ? b.biten >= b.tekrar : gecen() >= b.dakika * 6e4) { w = { id: b.id, bitti: b.biten }; return oturum() } }
-      b.zil = setTimeout(cal, ara(!b.sira, b.bosluk || 0, b.el.duration || SURE_SN[calan.slice(5)] || 5, b.hiz || 1))
+      b.zil = setTimeout(cal, ara(!b.sira, b.bosluk || 0, b.el.duration || sn(calan), b.hiz || 1))
     }
     b.el.onerror = () => { const u = Ses.uzak(b.dosyalar[b.sira]); if (b === w && u && !b.el.src.startsWith(u)) { b.el.src = u; b.el.play().catch(() => { }) } }
     if (b.duruyor) return

@@ -5,6 +5,7 @@ Sıfırdan, dinleyerek Kur'an öğrenme uygulaması. Reklam, üyelik ve takip yo
 - **Dersler:** 29 harf (lamelif dahil), benzeyen sesler, harflerin kelimedeki şekilleri, harekeler, cezm, şedde, tenvin, uzatma, okuma
 - **Sureler:** Fâtiha, Duhâ–Nâs arası ve Âyetel Kürsî. Tekrar, yavaşlatma, "Ben de okuyayım" arası, tecvid renkleri, meal
 - **Namaz:** beş vakit ve vitir, adım adım çizimli anlatım (erkek ve kadın); namaz duaları okunuşu ve anlamıyla
+- **Ezber sayfası:** sureler ve namaz duaları sırayla; her biri üç adım: dinle, parça parça ezberle (kelimeler gizlenir, ipucu açılır), kendini dene. Ezberlenen, aralıklı tekrara girer
 - **Namaz sureleri:** mushaf sırasıyla; ezber için ekran kapalıyken de arkada çalar; tekrar sayısı ya da süre, ayet aralığı, her ayetin tekrarı, ayet arası boşluk, hız ve besmele ayarlanır
 - **Tecvid:** 20 konu, her biri ayet içinde sesli örnekle
 - **Günün tekrarı:** öğrenilen her harf, kelime ve sure 1, 3, 7, 14, 30, 60, 120 gün aralıklarla yeniden sorulur; bilinemeyen, bilinene kadar sorulur
